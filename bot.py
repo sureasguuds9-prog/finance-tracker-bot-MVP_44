@@ -26,7 +26,7 @@ from analytics import (
 
 load_dotenv()
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
+BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 if not BOT_TOKEN:
     sys.exit("Ошибка: задайте BOT_TOKEN в файле .env")
 
