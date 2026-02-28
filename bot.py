@@ -66,7 +66,12 @@ async def cmd_help(message: Message):
         "/week — аналитика за неделю\n"
         "/top — топ крупных трат\n"
         "/categories — список категорий\n"
-        "/delete &lt;ID&gt; — удалить запись",
+        "/delete &lt;ID&gt; — удалить запись\n\n"
+        "<b>Можно и без команд:</b>\n"
+        "  <i>«аналитика за неделю»</i>\n"
+        "  <i>«траты за месяц»</i>\n"
+        "  <i>«покажи историю»</i>\n"
+        "  <i>«топ трат»</i>",
         parse_mode="HTML",
     )
 
@@ -155,6 +160,43 @@ async def cmd_delete(message: Message):
         await message.answer(f"Запись #{tx_id} не найдена.")
 
 
+# ─── Распознавание текстовых запросов ─────────────────────────
+
+import re
+
+# Паттерны для распознавания запросов (без slash-команд)
+_QUERY_PATTERNS: list[tuple[str, str]] = [
+    # Аналитика за неделю
+    (r"(?:аналитик|стат[иі]стик|трат|расход|отчёт|отчет).*(?:недел|7\s*дн)", "week"),
+    (r"(?:за\s+недел|за\s+7\s*дн)", "week"),
+    (r"(?:недел).*(?:аналитик|стат|трат|расход|отчёт|отчет)", "week"),
+    # Аналитика за месяц
+    (r"(?:аналитик|стат[иі]стик|трат|расход|отчёт|отчет).*(?:месяц|30\s*дн)", "month"),
+    (r"(?:за\s+месяц|за\s+30\s*дн)", "month"),
+    (r"(?:месяц).*(?:аналитик|стат|трат|расход|отчёт|отчет)", "month"),
+    # История
+    (r"(?:истори|послед|покажи.*(?:запис|операц|трат))", "history"),
+    (r"(?:мои\s+(?:трат|расход|операц|запис))", "history"),
+    (r"(?:все\s+(?:трат|расход|операц|запис))", "history"),
+    # Топ
+    (r"(?:топ|крупн|больш).*(?:трат|расход|покуп)", "top"),
+    (r"(?:самые\s+(?:дорог|крупн|больш))", "top"),
+    # Категории
+    (r"(?:категори|список\s+категори|какие\s+категори)", "categories"),
+    # Помощь
+    (r"(?:помо[гщ]|что\s+(?:ты\s+)?умеешь|как\s+пользовать|команд)", "help"),
+]
+
+
+def _detect_query_intent(text: str) -> str | None:
+    """Определяет, является ли текст запросом аналитики/истории."""
+    lower = text.lower().strip()
+    for pattern, intent in _QUERY_PATTERNS:
+        if re.search(pattern, lower):
+            return intent
+    return None
+
+
 # ─── Обработка текстовых сообщений (парсинг трат) ───────────
 
 
@@ -162,6 +204,28 @@ async def cmd_delete(message: Message):
 async def handle_expense_text(message: Message):
     user_id = message.from_user.id
     text = message.text.strip()
+
+    # Сначала проверяем, не запрос ли это аналитики/истории
+    intent = _detect_query_intent(text)
+    if intent == "week":
+        await cmd_week(message)
+        return
+    elif intent == "month":
+        await cmd_month(message)
+        return
+    elif intent == "history":
+        await cmd_history(message)
+        return
+    elif intent == "top":
+        await cmd_top(message)
+        return
+    elif intent == "categories":
+        await cmd_categories(message)
+        return
+    elif intent == "help":
+        await cmd_help(message)
+        return
+
     result = parse_expense(text)
 
     if result is None:
