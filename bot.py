@@ -87,12 +87,12 @@ async def cmd_history(message: Message):
         date_str = t["created_at"][:10]
         lines.append(
             f"<code>#{t['id']}</code> {date_str} | "
-            f"{t['amount']:.0f}r | {t['category']}\n"
+            f"{t['amount']:.0f} руб. | {t['category']}\n"
             f"  <i>{t['raw_description'][:50]}</i>"
         )
 
     lines.append(f"\nВсего записей: {len(transactions)}")
-    lines.append(f"Общая сумма: <b>{total:,.0f}r</b>")
+    lines.append(f"Общая сумма: <b>{total:,.0f} руб.</b>")
 
     await message.answer("\n".join(lines), parse_mode="HTML")
 
@@ -122,7 +122,7 @@ async def cmd_top(message: Message):
     lines = ["<b>Топ крупных трат:</b>\n"]
     for i, t in enumerate(top, 1):
         date_str = str(t["created_at"])[:10]
-        lines.append(f"{i}. {t['amount']:.0f}r — {t['category']} ({date_str})\n   <i>{t['raw_description'][:50]}</i>")
+        lines.append(f"{i}. {t['amount']:.0f} руб. — {t['category']} ({date_str})\n   <i>{t['raw_description'][:50]}</i>")
 
     await message.answer("\n".join(lines), parse_mode="HTML")
 
@@ -187,7 +187,7 @@ async def handle_expense_text(message: Message):
 
     await message.answer(
         f"<b>Распознано:</b>\n"
-        f"Сумма: <b>{result['amount']:.0f}r</b>\n"
+        f"Сумма: <b>{result['amount']:.0f} руб.</b>\n"
         f"Категория: <b>{result['category']}</b>\n\n"
         f"Сохранить?",
         parse_mode="HTML",
@@ -215,7 +215,7 @@ async def cb_save(callback: CallbackQuery):
 
     await callback.message.edit_text(
         f"<b>Сохранено!</b> (ID: {tx_id})\n"
-        f"{data['amount']:.0f}r — {data['category']}\n"
+        f"{data['amount']:.0f} руб. — {data['category']}\n"
         f"<i>{data['raw_description']}</i>",
         parse_mode="HTML",
     )
@@ -277,7 +277,7 @@ async def cb_select_category(callback: CallbackQuery):
 
     await callback.message.edit_text(
         f"<b>Сохранено!</b> (ID: {tx_id})\n"
-        f"{data['amount']:.0f}r — {data['category']}\n"
+        f"{data['amount']:.0f} руб. — {data['category']}\n"
         f"<i>{data['raw_description']}</i>",
         parse_mode="HTML",
     )
@@ -292,14 +292,14 @@ def _format_summary(title: str, summary: dict) -> str:
         f"<b>{title}</b>\n",
         f"Период: {summary['period']}",
         f"Операций: {summary['count']}",
-        f"Общая сумма: <b>{summary['total']:,.0f}r</b>\n",
+        f"Общая сумма: <b>{summary['total']:,.0f} руб.</b>\n",
     ]
 
     if summary["by_category"]:
         lines.append("<b>По категориям:</b>")
         for cat in summary["by_category"]:
             bar = ">" * max(1, int(cat["percent"] / 8))
-            lines.append(f"  {bar} {cat['category']}: {cat['total']:,.0f}r ({cat['percent']}%)")
+            lines.append(f"  {bar} {cat['category']}: {cat['total']:,.0f} руб. ({cat['percent']}%)")
     else:
         lines.append("Нет данных за этот период.")
 
