@@ -1,57 +1,55 @@
-"""Модуль для работы с базой данных SQLite."""
+"""Модуль для работы с базой данных PostgreSQL."""
 
-import sqlite3
+import os
+import psycopg2
+import psycopg2.extras
 from datetime import datetime
-from pathlib import Path
-
-DB_PATH = Path(__file__).parent / "finance.db"
 
 
-def get_connection() -> sqlite3.Connection:
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+
+
+def get_connection():
     """Создать подключение к базе данных."""
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    conn = psycopg2.connect(DATABASE_URL)
     return conn
 
 
 def init_db():
     """Инициализировать базу данных — создать таблицы, если их нет."""
     conn = get_connection()
-    conn.execute("""
+    cur = conn.cursor()
+    cur.execute("""
         CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL DEFAULT 0,
-            created_at DATETIME NOT NULL,
+            id SERIAL PRIMARY KEY,
+            user_id BIGINT NOT NULL DEFAULT 0,
+            created_at TIMESTAMP NOT NULL,
             raw_description TEXT NOT NULL,
-            amount REAL NOT NULL,
+            amount DOUBLE PRECISION NOT NULL,
             category TEXT NOT NULL,
             notes TEXT DEFAULT ''
         )
     """)
-
-    # Миграция: добавить user_id если таблица уже существует без неё
-    cursor = conn.execute("PRAGMA table_info(transactions)")
-    columns = [row["name"] for row in cursor.fetchall()]
-    if "user_id" not in columns:
-        conn.execute("ALTER TABLE transactions ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0")
-
-    conn.execute("""
+    cur.execute("""
         CREATE INDEX IF NOT EXISTS idx_transactions_user_id
         ON transactions(user_id)
     """)
     conn.commit()
+    cur.close()
     conn.close()
 
 
 def add_transaction(raw_description: str, amount: float, category: str, notes: str = "", user_id: int = 0) -> int:
     """Добавить транзакцию в базу данных. Возвращает id записи."""
     conn = get_connection()
-    cursor = conn.execute(
-        "INSERT INTO transactions (user_id, created_at, raw_description, amount, category, notes) VALUES (?, ?, ?, ?, ?, ?)",
-        (user_id, datetime.now().isoformat(), raw_description, amount, category, notes),
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO transactions (user_id, created_at, raw_description, amount, category, notes) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+        (user_id, datetime.now(), raw_description, amount, category, notes),
     )
+    tx_id = cur.fetchone()[0]
     conn.commit()
-    tx_id = cursor.lastrowid
+    cur.close()
     conn.close()
     return tx_id
 
@@ -59,10 +57,13 @@ def add_transaction(raw_description: str, amount: float, category: str, notes: s
 def get_all_transactions(user_id: int = 0) -> list[dict]:
     """Получить все транзакции конкретного пользователя."""
     conn = get_connection()
-    rows = conn.execute(
-        "SELECT * FROM transactions WHERE user_id = ? ORDER BY created_at DESC",
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute(
+        "SELECT * FROM transactions WHERE user_id = %s ORDER BY created_at DESC",
         (user_id,),
-    ).fetchall()
+    )
+    rows = cur.fetchall()
+    cur.close()
     conn.close()
     return [dict(r) for r in rows]
 
@@ -70,10 +71,13 @@ def get_all_transactions(user_id: int = 0) -> list[dict]:
 def get_transactions_by_period(start_date: str, end_date: str, user_id: int = 0) -> list[dict]:
     """Получить транзакции за период (формат дат: YYYY-MM-DD)."""
     conn = get_connection()
-    rows = conn.execute(
-        "SELECT * FROM transactions WHERE user_id = ? AND date(created_at) BETWEEN ? AND ? ORDER BY created_at DESC",
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute(
+        "SELECT * FROM transactions WHERE user_id = %s AND created_at::date BETWEEN %s AND %s ORDER BY created_at DESC",
         (user_id, start_date, end_date),
-    ).fetchall()
+    )
+    rows = cur.fetchall()
+    cur.close()
     conn.close()
     return [dict(r) for r in rows]
 
@@ -81,10 +85,13 @@ def get_transactions_by_period(start_date: str, end_date: str, user_id: int = 0)
 def get_transactions_by_category(category: str, user_id: int = 0) -> list[dict]:
     """Получить транзакции по категории."""
     conn = get_connection()
-    rows = conn.execute(
-        "SELECT * FROM transactions WHERE user_id = ? AND category = ? ORDER BY created_at DESC",
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    cur.execute(
+        "SELECT * FROM transactions WHERE user_id = %s AND category = %s ORDER BY created_at DESC",
         (user_id, category),
-    ).fetchall()
+    )
+    rows = cur.fetchall()
+    cur.close()
     conn.close()
     return [dict(r) for r in rows]
 
@@ -92,11 +99,13 @@ def get_transactions_by_category(category: str, user_id: int = 0) -> list[dict]:
 def delete_transaction(tx_id: int, user_id: int = 0) -> bool:
     """Удалить транзакцию по id (только свою). Возвращает True если запись была удалена."""
     conn = get_connection()
-    cursor = conn.execute(
-        "DELETE FROM transactions WHERE id = ? AND user_id = ?",
+    cur = conn.cursor()
+    cur.execute(
+        "DELETE FROM transactions WHERE id = %s AND user_id = %s",
         (tx_id, user_id),
     )
+    deleted = cur.rowcount > 0
     conn.commit()
-    deleted = cursor.rowcount > 0
+    cur.close()
     conn.close()
     return deleted

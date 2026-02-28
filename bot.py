@@ -1,10 +1,16 @@
 """Smart Finance Tracker — Telegram-бот на aiogram 3."""
 
 import asyncio
+import io
 import logging
 import os
+import re
 import sys
+import tempfile
 from dotenv import load_dotenv
+
+import speech_recognition as sr
+from pydub import AudioSegment
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.filters import Command, CommandStart
@@ -51,6 +57,7 @@ async def cmd_start(message: Message):
         "  <i>Такси до работы 450</i>\n"
         "  <i>Продукты в Пятёрочке 2500р</i>\n\n"
         "Я автоматически определю сумму и категорию.\n\n"
+        "Также можно отправить голосовое сообщение!\n\n"
         "Команды: /help",
         parse_mode="HTML",
     )
@@ -71,7 +78,8 @@ async def cmd_help(message: Message):
         "  <i>«аналитика за неделю»</i>\n"
         "  <i>«траты за месяц»</i>\n"
         "  <i>«покажи историю»</i>\n"
-        "  <i>«топ трат»</i>",
+        "  <i>«топ трат»</i>\n\n"
+        "Также принимаю голосовые сообщения!",
         parse_mode="HTML",
     )
 
@@ -89,7 +97,7 @@ async def cmd_history(message: Message):
 
     lines = ["<b>Последние операции:</b>\n"]
     for t in last_10:
-        date_str = t["created_at"][:10]
+        date_str = str(t["created_at"])[:10]
         lines.append(
             f"<code>#{t['id']}</code> {date_str} | "
             f"{t['amount']:.0f} руб. | {t['category']}\n"
@@ -160,9 +168,107 @@ async def cmd_delete(message: Message):
         await message.answer(f"Запись #{tx_id} не найдена.")
 
 
-# ─── Распознавание текстовых запросов ─────────────────────────
+# ─── Обработка голосовых сообщений ─────────────────────────────
 
-import re
+
+async def _transcribe_voice(message: Message) -> str | None:
+    """Скачать голосовое, конвертировать OGG->WAV, распознать текст."""
+    voice = message.voice
+    file = await bot.get_file(voice.file_id)
+    file_bytes = await bot.download_file(file.file_path)
+
+    # Конвертируем OGG -> WAV через pydub
+    audio = AudioSegment.from_ogg(file_bytes)
+    wav_buffer = io.BytesIO()
+    audio.export(wav_buffer, format="wav")
+    wav_buffer.seek(0)
+
+    # Распознаём через Google Speech Recognition (бесплатно)
+    recognizer = sr.Recognizer()
+    with sr.AudioFile(wav_buffer) as source:
+        audio_data = recognizer.record(source)
+
+    try:
+        text = recognizer.recognize_google(audio_data, language="ru-RU")
+        return text
+    except (sr.UnknownValueError, sr.RequestError):
+        return None
+
+
+@router.message(F.voice)
+async def handle_voice(message: Message):
+    """Обработка голосовых сообщений — распознаём и обрабатываем как текст."""
+    await message.answer("Распознаю голосовое сообщение...")
+
+    text = await _transcribe_voice(message)
+    if text is None:
+        await message.answer("Не удалось распознать речь. Попробуйте ещё раз или напишите текстом.")
+        return
+
+    user_id = message.from_user.id
+
+    # Проверяем, не запрос ли это аналитики
+    intent = _detect_query_intent(text)
+    if intent == "week":
+        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
+        await cmd_week(message)
+        return
+    elif intent == "month":
+        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
+        await cmd_month(message)
+        return
+    elif intent == "history":
+        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
+        await cmd_history(message)
+        return
+    elif intent == "top":
+        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
+        await cmd_top(message)
+        return
+    elif intent == "categories":
+        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
+        await cmd_categories(message)
+        return
+    elif intent == "help":
+        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
+        await cmd_help(message)
+        return
+
+    # Пробуем распарсить как трату
+    result = parse_expense(text)
+
+    if result is None:
+        await message.answer(
+            f"Распознано: <i>{text}</i>\n\n"
+            "Не удалось определить сумму. Попробуй указать её явно.",
+            parse_mode="HTML",
+        )
+        return
+
+    pending_expenses[user_id] = result
+
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="Сохранить", callback_data="save"),
+            InlineKeyboardButton(text="Изменить категорию", callback_data="change_cat"),
+        ],
+        [
+            InlineKeyboardButton(text="Отмена", callback_data="cancel"),
+        ],
+    ])
+
+    await message.answer(
+        f"Распознано: <i>{text}</i>\n\n"
+        f"<b>Результат:</b>\n"
+        f"Сумма: <b>{result['amount']:.0f} руб.</b>\n"
+        f"Категория: <b>{result['category']}</b>\n\n"
+        f"Сохранить?",
+        parse_mode="HTML",
+        reply_markup=keyboard,
+    )
+
+
+# ─── Распознавание текстовых запросов ─────────────────────────
 
 # Паттерны для распознавания запросов (без slash-команд)
 _QUERY_PATTERNS: list[tuple[str, str]] = [
