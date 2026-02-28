@@ -177,22 +177,37 @@ async def _transcribe_voice(message: Message) -> str | None:
     file = await bot.get_file(voice.file_id)
     file_bytes = await bot.download_file(file.file_path)
 
-    # Конвертируем OGG -> WAV через pydub
-    audio = AudioSegment.from_ogg(file_bytes)
-    wav_buffer = io.BytesIO()
-    audio.export(wav_buffer, format="wav")
-    wav_buffer.seek(0)
-
-    # Распознаём через Google Speech Recognition (бесплатно)
-    recognizer = sr.Recognizer()
-    with sr.AudioFile(wav_buffer) as source:
-        audio_data = recognizer.record(source)
+    # Сохраняем во временный файл (pydub надёжнее работает с файлами)
+    with tempfile.NamedTemporaryFile(suffix=".ogg", delete=False) as ogg_file:
+        ogg_file.write(file_bytes.read())
+        ogg_path = ogg_file.name
 
     try:
+        # Конвертируем OGG -> WAV через pydub + ffmpeg
+        audio = AudioSegment.from_file(ogg_path, format="ogg")
+        wav_path = ogg_path.replace(".ogg", ".wav")
+        audio.export(wav_path, format="wav")
+
+        # Распознаём через Google Speech Recognition (бесплатно)
+        recognizer = sr.Recognizer()
+        with sr.AudioFile(wav_path) as source:
+            audio_data = recognizer.record(source)
+
         text = recognizer.recognize_google(audio_data, language="ru-RU")
         return text
-    except (sr.UnknownValueError, sr.RequestError):
+    except sr.UnknownValueError:
+        logging.warning("Голосовое: речь не распознана")
         return None
+    except sr.RequestError as e:
+        logging.error(f"Голосовое: ошибка Google API: {e}")
+        return None
+    finally:
+        # Чистим временные файлы
+        for p in [ogg_path, ogg_path.replace(".ogg", ".wav")]:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
 
 
 @router.message(F.voice)
@@ -200,7 +215,13 @@ async def handle_voice(message: Message):
     """Обработка голосовых сообщений — распознаём и обрабатываем как текст."""
     await message.answer("Распознаю голосовое сообщение...")
 
-    text = await _transcribe_voice(message)
+    try:
+        text = await _transcribe_voice(message)
+    except Exception as e:
+        logging.error(f"Ошибка при обработке голосового: {e}", exc_info=True)
+        await message.answer(f"Ошибка обработки голосового: {type(e).__name__}: {e}")
+        return
+
     if text is None:
         await message.answer("Не удалось распознать речь. Попробуйте ещё раз или напишите текстом.")
         return

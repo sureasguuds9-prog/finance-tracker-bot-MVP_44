@@ -1,5 +1,5 @@
 [phases.setup]
-aptPkgs = ["ffmpeg"]
+aptPkgs = ["ffmpeg", "libavcodec-extra"]
 
 [start]
 cmd = "python bot.py"
