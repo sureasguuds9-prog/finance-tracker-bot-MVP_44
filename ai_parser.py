@@ -95,9 +95,18 @@ def ai_parse_expenses(text: str) -> list[dict] | None:
                 "category": category,
             })
 
-        last_ai_error = None
-        return results if results else None
+        if results:
+            last_ai_error = None
+            return results
+        else:
+            last_ai_error = f"API ответил, но 0 трат. Ответ: {raw[:300]}"
+            logging.warning(f"AI вернул 0 трат. raw={raw[:300]}")
+            return None
 
+    except json.JSONDecodeError as e:
+        last_ai_error = f"JSON ошибка: {e}. Ответ: {raw[:200] if 'raw' in dir() else '?'}"
+        logging.error(f"AI JSON error: {e}", exc_info=True)
+        return None
     except Exception as e:
         last_ai_error = f"{type(e).__name__}: {e}"
         logging.error(f"AI parse error: {e}", exc_info=True)

@@ -152,19 +152,21 @@ async def cmd_categories(message: Message):
 @router.message(Command("ai_status"))
 async def cmd_ai_status(message: Message):
     """Диагностика AI-парсера."""
-    from ai_parser import last_ai_error
+    from ai_parser import last_ai_error, ANTHROPIC_API_KEY, TEXT_MODEL
     if is_ai_available():
-        status = "AI доступен (Anthropic API подключён)"
+        key_preview = ANTHROPIC_API_KEY[:8] + "..." + ANTHROPIC_API_KEY[-4:] if len(ANTHROPIC_API_KEY) > 12 else "короткий"
+        status = f"AI доступен\nКлюч: {key_preview}\nМодель: {TEXT_MODEL}"
         # Пробуем тестовый запрос
         test = ai_parse_expenses("кофе 300")
         if test:
-            status += "\nТест: OK — AI работает корректно"
+            status += f"\nТест: OK — {test}"
         else:
-            status += f"\nТест: ОШИБКА — {last_ai_error or 'неизвестная'}"
+            from ai_parser import last_ai_error as err
+            status += f"\nТест: ОШИБКА\n{err or 'неизвестная'}"
     else:
         status = "AI НЕДОСТУПЕН\nПричина: ANTHROPIC_API_KEY не задан или anthropic не установлен"
 
-    await message.answer(f"<b>Статус AI:</b>\n{status}", parse_mode="HTML")
+    await message.answer(f"<b>Статус AI:</b>\n<code>{status}</code>", parse_mode="HTML")
 
 
 @router.message(Command("delete"))
