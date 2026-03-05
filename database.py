@@ -5,7 +5,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-DATABASE_URL = os.getenv("DATABASE_URL", "")
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
 # Определяем режим работы
 USE_POSTGRES = bool(DATABASE_URL)
