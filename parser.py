@@ -318,22 +318,50 @@ def parse_expense(text: str) -> dict | None:
     }
 
 
+_EXPENSE_VERBS = re.compile(
+    r"(?:купил[аио]?|оплатил[аио]?|заплатил[аио]?|потратил[аио]?|"
+    r"заказал[аио]?|взял[аио]?|платил[аио]?|приобрел[аио]?|"
+    r"отдал[аио]?|скинул[аио]?|перевел[аио]?|перевёл[аио]?)",
+    re.IGNORECASE,
+)
+
+
+def _split_by_verbs(text: str) -> list[str]:
+    """Разбить текст по глаголам покупки (купил, оплатил, заплатил...)."""
+    positions = [m.start() for m in _EXPENSE_VERBS.finditer(text)]
+
+    if len(positions) <= 1:
+        return [text]
+
+    parts = []
+    for i, pos in enumerate(positions):
+        end = positions[i + 1] if i + 1 < len(positions) else len(text)
+        part = text[pos:end].strip()
+        if part:
+            parts.append(part)
+
+    return parts
+
+
 def parse_multiple_expenses(text: str) -> list[dict]:
     """
-    Разбить текст на несколько трат (разделители: перевод строки, ' и ', ';').
-    Fallback без AI — простое разбиение.
+    Разбить текст на несколько трат.
+    Разделители: перевод строки, ';', ' и ', глаголы покупки.
+    Fallback без AI — умное разбиение.
     """
-    # Разбиваем по переводам строк, ' и ' (если есть число рядом), ';'
+    # Разбиваем по переводам строк и ';'
     parts = re.split(r"\n|;\s*", text)
 
-    # Дополнительно разбиваем по ' и ' только если обе части содержат числа
+    # Дополнительно разбиваем по ' и ' (если обе части содержат числа)
+    # и по глаголам покупки
     expanded = []
     for part in parts:
         sub = re.split(r"\s+и\s+", part)
         if len(sub) > 1 and all(re.search(r"\d", s) for s in sub):
-            expanded.extend(sub)
+            for s in sub:
+                expanded.extend(_split_by_verbs(s))
         else:
-            expanded.append(part)
+            expanded.extend(_split_by_verbs(part))
 
     results = []
     for part in expanded:

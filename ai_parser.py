@@ -15,7 +15,7 @@ except ImportError:
 
 from parser import CATEGORY_KEYWORDS, extract_amount
 
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 ALL_CATEGORIES = list(CATEGORY_KEYWORDS.keys()) + ["Другое"]
 
 # Используем самую дешёвую модель для текста
@@ -92,7 +92,7 @@ def ai_parse_expenses(text: str) -> list[dict] | None:
         return results if results else None
 
     except Exception as e:
-        logging.error(f"AI parse error: {e}")
+        logging.error(f"AI parse error: {e}", exc_info=True)
         return None
 
 
@@ -171,5 +171,5 @@ def ai_parse_photo(photo_bytes: bytes) -> list[dict] | None:
         return results if results else None
 
     except Exception as e:
-        logging.error(f"AI photo parse error: {e}")
+        logging.error(f"AI photo parse error: {e}", exc_info=True)
         return None

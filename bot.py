@@ -303,6 +303,7 @@ async def handle_voice(message: Message):
         if items:
             await _save_multiple_expenses(message, items)
             return
+        logging.warning(f"AI вернул None для голосового: {text[:100]}")
 
     # Fallback: локальный парсер
     items = parse_multiple_expenses(text)
@@ -430,6 +431,7 @@ async def handle_expense_text(message: Message):
         if items:
             await _save_multiple_expenses(message, items)
             return
+        logging.warning(f"AI вернул None для текста: {text[:100]}")
 
     # Fallback: локальный парсер с поддержкой списков
     items = parse_multiple_expenses(text)
@@ -599,6 +601,12 @@ def _format_summary(title: str, summary: dict) -> str:
 
 async def main():
     init_db()
+
+    # Проверяем доступность AI
+    if is_ai_available():
+        logging.info("AI-парсер доступен (Anthropic API)")
+    else:
+        logging.warning("AI-парсер НЕДОСТУПЕН — фото и умная категоризация не работают!")
 
     # Регистрируем команды в меню Telegram
     await bot.set_my_commands([
