@@ -24,7 +24,7 @@ from aiogram.types import (
 
 from database import init_db, add_transaction, get_all_transactions, delete_transaction
 from parser import parse_expense, parse_multiple_expenses, CATEGORY_KEYWORDS
-from ai_parser import is_ai_available, ai_parse_expenses, ai_parse_photo, last_ai_error
+from ai_parser import is_ai_available, ai_parse_expenses, last_ai_error
 from analytics import (
     get_summary_this_month,
     get_summary_last_n_days,
@@ -58,7 +58,7 @@ async def cmd_start(message: Message):
         "  <i>Такси до работы 450</i>\n"
         "  <i>Гречка 300 и пиво 200</i>\n\n"
         "Я автоматически определю сумму и категорию.\n\n"
-        "Также принимаю голосовые и фото чеков!\n\n"
+        "Также принимаю голосовые сообщения!\n\n"
         "Команды: /help",
         parse_mode="HTML",
     )
@@ -80,7 +80,7 @@ async def cmd_help(message: Message):
         "  <i>«траты за месяц»</i>\n"
         "  <i>«покажи историю»</i>\n"
         "  <i>«топ трат»</i>\n\n"
-        "Также принимаю голосовые и фото чеков!",
+        "Также принимаю голосовые сообщения!",
         parse_mode="HTML",
     )
 
@@ -152,9 +152,9 @@ async def cmd_categories(message: Message):
 @router.message(Command("ai_status"))
 async def cmd_ai_status(message: Message):
     """Диагностика AI-парсера."""
-    from ai_parser import last_ai_error, ANTHROPIC_API_KEY, TEXT_MODEL
+    from ai_parser import last_ai_error, GROQ_API_KEY, TEXT_MODEL
     if is_ai_available():
-        key_preview = ANTHROPIC_API_KEY[:8] + "..." + ANTHROPIC_API_KEY[-4:] if len(ANTHROPIC_API_KEY) > 12 else "короткий"
+        key_preview = GROQ_API_KEY[:8] + "..." + GROQ_API_KEY[-4:] if len(GROQ_API_KEY) > 12 else "короткий"
         status = f"AI доступен\nКлюч: {key_preview}\nМодель: {TEXT_MODEL}"
         # Пробуем тестовый запрос
         test = ai_parse_expenses("кофе 300")
@@ -187,49 +187,6 @@ async def cmd_delete(message: Message):
         await message.answer(f"Запись #{tx_id} удалена.")
     else:
         await message.answer(f"Запись #{tx_id} не найдена.")
-
-
-# ─── Обработка фото (чеки) ─────────────────────────────────────
-
-
-@router.message(F.photo)
-async def handle_photo(message: Message):
-    """Обработка фото — распознаём чек через AI."""
-    if not is_ai_available():
-        await message.answer(
-            "Распознавание фото недоступно (не задан ANTHROPIC_API_KEY).\n"
-            "Напишите траты текстом.",
-        )
-        return
-
-    await message.answer("Анализирую фото...")
-
-    try:
-        # Берём фото максимального размера
-        photo = message.photo[-1]
-        file = await bot.get_file(photo.file_id)
-        file_bytes = await bot.download_file(file.file_path)
-        photo_data = file_bytes.read()
-
-        items = ai_parse_photo(photo_data)
-    except Exception as e:
-        logging.error(f"Ошибка обработки фото: {e}", exc_info=True)
-        await message.answer(
-            f"Ошибка AI при распознавании фото:\n<code>{type(e).__name__}: {e}</code>\n\n"
-            "Попробуйте написать траты текстом.",
-            parse_mode="HTML",
-        )
-        return
-
-    if not items:
-        await message.answer(
-            "Не удалось распознать траты на фото.\n"
-            "Принимаю: чеки, скриншоты переписок с ценами, выписки из банка.\n"
-            "Попробуйте отправить фото покрупнее или напишите текстом."
-        )
-        return
-
-    await _save_multiple_expenses(message, items)
 
 
 # ─── Обработка голосовых сообщений ─────────────────────────────
