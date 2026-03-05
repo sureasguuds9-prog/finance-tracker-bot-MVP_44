@@ -1,0 +1,162 @@
+"""AI-парсер: категоризация трат через Claude API + распознавание фото чеков."""
+
+import base64
+import json
+import logging
+import os
+import re
+
+import anthropic
+
+from parser import CATEGORY_KEYWORDS, extract_amount
+
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+ALL_CATEGORIES = list(CATEGORY_KEYWORDS.keys()) + ["Другое"]
+
+# Используем самую дешёвую модель для текста
+TEXT_MODEL = "claude-haiku-4-5-20251001"
+VISION_MODEL = "claude-haiku-4-5-20251001"
+
+
+def is_ai_available() -> bool:
+    """Проверить, доступен ли AI-парсер."""
+    return bool(ANTHROPIC_API_KEY)
+
+
+def _get_client() -> anthropic.Anthropic:
+    return anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+
+
+def _categories_str() -> str:
+    return ", ".join(ALL_CATEGORIES)
+
+
+def ai_parse_expenses(text: str) -> list[dict] | None:
+    """
+    Распарсить одну или несколько трат из текста с помощью Claude.
+    Возвращает список: [{raw_description, amount, category}, ...]
+    Возвращает None при ошибке API.
+    """
+    if not is_ai_available():
+        return None
+
+    try:
+        client = _get_client()
+        response = client.messages.create(
+            model=TEXT_MODEL,
+            max_tokens=1024,
+            system=(
+                "Ты — парсер финансовых трат. Из текста пользователя извлеки ВСЕ траты.\n"
+                "Для каждой траты определи: описание, сумму, категорию.\n"
+                f"Категории: {_categories_str()}\n\n"
+                "Ответь ТОЛЬКО валидным JSON-массивом, без markdown, без пояснений.\n"
+                'Формат: [{"description": "...", "amount": число, "category": "..."}]\n'
+                "Если трат несколько — верни несколько объектов в массиве.\n"
+                "Если сумму определить нельзя — пропусти эту трату.\n"
+                "Категория должна быть СТРОГО одна из списка выше."
+            ),
+            messages=[{"role": "user", "content": text}],
+        )
+
+        raw = response.content[0].text.strip()
+        # Убираем возможные markdown-обёртки
+        if raw.startswith("```"):
+            raw = re.sub(r"^```(?:json)?\s*", "", raw)
+            raw = re.sub(r"\s*```$", "", raw)
+
+        items = json.loads(raw)
+        if not isinstance(items, list):
+            items = [items]
+
+        results = []
+        for item in items:
+            amount = item.get("amount")
+            if not amount or amount <= 0:
+                continue
+            category = item.get("category", "Другое")
+            if category not in ALL_CATEGORIES:
+                category = "Другое"
+            results.append({
+                "raw_description": item.get("description", text)[:200],
+                "amount": float(amount),
+                "category": category,
+            })
+
+        return results if results else None
+
+    except Exception as e:
+        logging.error(f"AI parse error: {e}")
+        return None
+
+
+def ai_parse_photo(photo_bytes: bytes) -> list[dict] | None:
+    """
+    Распознать траты с фото чека через Claude Vision.
+    Возвращает список: [{raw_description, amount, category}, ...]
+    """
+    if not is_ai_available():
+        return None
+
+    try:
+        client = _get_client()
+        b64 = base64.b64encode(photo_bytes).decode("utf-8")
+
+        response = client.messages.create(
+            model=VISION_MODEL,
+            max_tokens=2048,
+            system=(
+                "Ты — парсер чеков и финансовых документов.\n"
+                "Из фото извлеки ВСЕ позиции с ценами.\n"
+                f"Категории: {_categories_str()}\n\n"
+                "Ответь ТОЛЬКО валидным JSON-массивом, без markdown, без пояснений.\n"
+                'Формат: [{"description": "название товара", "amount": цена, "category": "..."}]\n'
+                "Если это не чек или нет цен — верни пустой массив [].\n"
+                "Категория должна быть СТРОГО одна из списка выше."
+            ),
+            messages=[{
+                "role": "user",
+                "content": [
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/jpeg",
+                            "data": b64,
+                        },
+                    },
+                    {
+                        "type": "text",
+                        "text": "Распознай все позиции и цены с этого чека/фото.",
+                    },
+                ],
+            }],
+        )
+
+        raw = response.content[0].text.strip()
+        if raw.startswith("```"):
+            raw = re.sub(r"^```(?:json)?\s*", "", raw)
+            raw = re.sub(r"\s*```$", "", raw)
+
+        items = json.loads(raw)
+        if not isinstance(items, list):
+            items = [items]
+
+        results = []
+        for item in items:
+            amount = item.get("amount")
+            if not amount or amount <= 0:
+                continue
+            category = item.get("category", "Другое")
+            if category not in ALL_CATEGORIES:
+                category = "Другое"
+            results.append({
+                "raw_description": item.get("description", "Товар")[:200],
+                "amount": float(amount),
+                "category": category,
+            })
+
+        return results if results else None
+
+    except Exception as e:
+        logging.error(f"AI photo parse error: {e}")
+        return None

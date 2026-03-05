@@ -297,3 +297,32 @@ def parse_expense(text: str) -> dict | None:
         "amount": amount,
         "category": category,
     }
+
+
+def parse_multiple_expenses(text: str) -> list[dict]:
+    """
+    Разбить текст на несколько трат (разделители: перевод строки, ' и ', ';').
+    Fallback без AI — простое разбиение.
+    """
+    # Разбиваем по переводам строк, ' и ' (если есть число рядом), ';'
+    parts = re.split(r"\n|;\s*", text)
+
+    # Дополнительно разбиваем по ' и ' только если обе части содержат числа
+    expanded = []
+    for part in parts:
+        sub = re.split(r"\s+и\s+", part)
+        if len(sub) > 1 and all(re.search(r"\d", s) for s in sub):
+            expanded.extend(sub)
+        else:
+            expanded.append(part)
+
+    results = []
+    for part in expanded:
+        part = part.strip()
+        if not part:
+            continue
+        result = parse_expense(part)
+        if result:
+            results.append(result)
+
+    return results

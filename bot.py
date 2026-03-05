@@ -23,7 +23,8 @@ from aiogram.types import (
 )
 
 from database import init_db, add_transaction, get_all_transactions, delete_transaction
-from parser import parse_expense, CATEGORY_KEYWORDS
+from parser import parse_expense, parse_multiple_expenses, CATEGORY_KEYWORDS
+from ai_parser import is_ai_available, ai_parse_expenses, ai_parse_photo
 from analytics import (
     get_summary_this_month,
     get_summary_last_n_days,
@@ -55,9 +56,9 @@ async def cmd_start(message: Message):
         "Просто напиши мне свою трату, например:\n"
         "  <i>Купил кофе за 300 рублей</i>\n"
         "  <i>Такси до работы 450</i>\n"
-        "  <i>Продукты в Пятёрочке 2500р</i>\n\n"
+        "  <i>Гречка 300 и пиво 200</i>\n\n"
         "Я автоматически определю сумму и категорию.\n\n"
-        "Также можно отправить голосовое сообщение!\n\n"
+        "Также принимаю голосовые и фото чеков!\n\n"
         "Команды: /help",
         parse_mode="HTML",
     )
@@ -79,7 +80,7 @@ async def cmd_help(message: Message):
         "  <i>«траты за месяц»</i>\n"
         "  <i>«покажи историю»</i>\n"
         "  <i>«топ трат»</i>\n\n"
-        "Также принимаю голосовые сообщения!",
+        "Также принимаю голосовые и фото чеков!",
         parse_mode="HTML",
     )
 
@@ -166,6 +167,41 @@ async def cmd_delete(message: Message):
         await message.answer(f"Запись #{tx_id} удалена.")
     else:
         await message.answer(f"Запись #{tx_id} не найдена.")
+
+
+# ─── Обработка фото (чеки) ─────────────────────────────────────
+
+
+@router.message(F.photo)
+async def handle_photo(message: Message):
+    """Обработка фото — распознаём чек через AI."""
+    if not is_ai_available():
+        await message.answer(
+            "Распознавание фото недоступно (не задан ANTHROPIC_API_KEY).\n"
+            "Напишите траты текстом.",
+        )
+        return
+
+    await message.answer("Анализирую фото...")
+
+    try:
+        # Берём фото максимального размера
+        photo = message.photo[-1]
+        file = await bot.get_file(photo.file_id)
+        file_bytes = await bot.download_file(file.file_path)
+        photo_data = file_bytes.read()
+
+        items = ai_parse_photo(photo_data)
+    except Exception as e:
+        logging.error(f"Ошибка обработки фото: {e}", exc_info=True)
+        await message.answer(f"Ошибка при распознавании фото: {e}")
+        return
+
+    if not items:
+        await message.answer("Не удалось распознать траты на фото. Попробуйте сфотографировать чек ближе.")
+        return
+
+    await _save_multiple_expenses(message, items)
 
 
 # ─── Обработка голосовых сообщений ─────────────────────────────
@@ -255,38 +291,22 @@ async def handle_voice(message: Message):
         await cmd_help(message)
         return
 
-    # Пробуем распарсить как трату
-    result = parse_expense(text)
+    await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
 
-    if result is None:
-        await message.answer(
-            f"Распознано: <i>{text}</i>\n\n"
-            "Не удалось определить сумму. Попробуй указать её явно.",
-            parse_mode="HTML",
-        )
+    # Пробуем AI-парсинг
+    if is_ai_available():
+        items = ai_parse_expenses(text)
+        if items:
+            await _save_multiple_expenses(message, items)
+            return
+
+    # Fallback: локальный парсер
+    items = parse_multiple_expenses(text)
+    if items:
+        await _save_multiple_expenses(message, items)
         return
 
-    pending_expenses[user_id] = result
-
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(text="Сохранить", callback_data="save"),
-            InlineKeyboardButton(text="Изменить категорию", callback_data="change_cat"),
-        ],
-        [
-            InlineKeyboardButton(text="Отмена", callback_data="cancel"),
-        ],
-    ])
-
-    await message.answer(
-        f"Распознано: <i>{text}</i>\n\n"
-        f"<b>Результат:</b>\n"
-        f"Сумма: <b>{result['amount']:.0f} руб.</b>\n"
-        f"Категория: <b>{result['category']}</b>\n\n"
-        f"Сохранить?",
-        parse_mode="HTML",
-        reply_markup=keyboard,
-    )
+    await message.answer("Не удалось определить сумму. Попробуй указать её явно.")
 
 
 # ─── Распознавание текстовых запросов ─────────────────────────
@@ -324,6 +344,53 @@ def _detect_query_intent(text: str) -> str | None:
     return None
 
 
+# ─── Сохранение нескольких трат ────────────────────────────────
+
+
+async def _save_multiple_expenses(message: Message, items: list[dict]):
+    """Сохранить список трат и показать результат."""
+    user_id = message.from_user.id
+
+    if len(items) == 1:
+        # Одна трата — показываем с кнопками подтверждения
+        pending_expenses[user_id] = items[0]
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [
+                InlineKeyboardButton(text="Сохранить", callback_data="save"),
+                InlineKeyboardButton(text="Изменить категорию", callback_data="change_cat"),
+            ],
+            [InlineKeyboardButton(text="Отмена", callback_data="cancel")],
+        ])
+        r = items[0]
+        await message.answer(
+            f"<b>Распознано:</b>\n"
+            f"Сумма: <b>{r['amount']:.0f} руб.</b>\n"
+            f"Категория: <b>{r['category']}</b>\n\n"
+            f"Сохранить?",
+            parse_mode="HTML",
+            reply_markup=keyboard,
+        )
+        return
+
+    # Несколько трат — показываем с кнопками "Сохранить все" / "Отмена"
+    pending_expenses[user_id] = items  # сохраняем список
+    lines = ["<b>Распознано несколько трат:</b>\n"]
+    total = 0
+    for i, r in enumerate(items, 1):
+        lines.append(f"{i}. {r['raw_description'][:40]} — <b>{r['amount']:.0f} руб.</b> [{r['category']}]")
+        total += r["amount"]
+    lines.append(f"\n<b>Итого: {total:,.0f} руб.</b>")
+    lines.append(f"\nСохранить все {len(items)} записей?")
+
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text=f"Сохранить все ({len(items)})", callback_data="save_all"),
+            InlineKeyboardButton(text="Отмена", callback_data="cancel"),
+        ],
+    ])
+    await message.answer("\n".join(lines), parse_mode="HTML", reply_markup=keyboard)
+
+
 # ─── Обработка текстовых сообщений (парсинг трат) ───────────
 
 
@@ -353,36 +420,25 @@ async def handle_expense_text(message: Message):
         await cmd_help(message)
         return
 
-    result = parse_expense(text)
+    # Пробуем AI-парсинг (множественные траты + умная категоризация)
+    if is_ai_available():
+        items = ai_parse_expenses(text)
+        if items:
+            await _save_multiple_expenses(message, items)
+            return
 
-    if result is None:
-        await message.answer(
-            "Не удалось определить сумму. Попробуй указать её явно, например:\n"
-            "<i>Кофе 300</i>",
-            parse_mode="HTML",
-        )
+    # Fallback: локальный парсер с поддержкой списков
+    items = parse_multiple_expenses(text)
+    if items:
+        await _save_multiple_expenses(message, items)
         return
 
-    # Сохраняем во временное хранилище по user_id
-    pending_expenses[user_id] = result
-
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [
-            InlineKeyboardButton(text="Сохранить", callback_data="save"),
-            InlineKeyboardButton(text="Изменить категорию", callback_data="change_cat"),
-        ],
-        [
-            InlineKeyboardButton(text="Отмена", callback_data="cancel"),
-        ],
-    ])
-
+    # Ничего не распознано
     await message.answer(
-        f"<b>Распознано:</b>\n"
-        f"Сумма: <b>{result['amount']:.0f} руб.</b>\n"
-        f"Категория: <b>{result['category']}</b>\n\n"
-        f"Сохранить?",
+        "Не удалось определить сумму. Попробуй указать её явно, например:\n"
+        "<i>Кофе 300</i>\n"
+        "<i>Гречка 300 и пиво 200</i>",
         parse_mode="HTML",
-        reply_markup=keyboard,
     )
 
 
@@ -397,6 +453,10 @@ async def cb_save(callback: CallbackQuery):
         await callback.answer("Данные устарели, введите трату заново.")
         return
 
+    # Если это список (не должно быть, но на всякий случай)
+    if isinstance(data, list):
+        data = data[0]
+
     tx_id = add_transaction(
         raw_description=data["raw_description"],
         amount=data["amount"],
@@ -410,6 +470,34 @@ async def cb_save(callback: CallbackQuery):
         f"<i>{data['raw_description']}</i>",
         parse_mode="HTML",
     )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "save_all")
+async def cb_save_all(callback: CallbackQuery):
+    user_id = callback.from_user.id
+    data = pending_expenses.pop(user_id, None)
+    if data is None:
+        await callback.answer("Данные устарели, введите трату заново.")
+        return
+
+    if not isinstance(data, list):
+        data = [data]
+
+    lines = [f"<b>Сохранено {len(data)} записей:</b>\n"]
+    total = 0
+    for item in data:
+        tx_id = add_transaction(
+            raw_description=item["raw_description"],
+            amount=item["amount"],
+            category=item["category"],
+            user_id=user_id,
+        )
+        lines.append(f"#{tx_id} {item['raw_description'][:40]} — {item['amount']:.0f} руб. [{item['category']}]")
+        total += item["amount"]
+
+    lines.append(f"\n<b>Итого: {total:,.0f} руб.</b>")
+    await callback.message.edit_text("\n".join(lines), parse_mode="HTML")
     await callback.answer()
 
 
