@@ -6,7 +6,12 @@ import logging
 import os
 import re
 
-import anthropic
+try:
+    import anthropic
+    HAS_ANTHROPIC = True
+except ImportError:
+    HAS_ANTHROPIC = False
+    logging.warning("anthropic не установлен — AI-парсер недоступен")
 
 from parser import CATEGORY_KEYWORDS, extract_amount
 
@@ -20,10 +25,10 @@ VISION_MODEL = "claude-haiku-4-5-20251001"
 
 def is_ai_available() -> bool:
     """Проверить, доступен ли AI-парсер."""
-    return bool(ANTHROPIC_API_KEY)
+    return HAS_ANTHROPIC and bool(ANTHROPIC_API_KEY)
 
 
-def _get_client() -> anthropic.Anthropic:
+def _get_client():
     return anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
 
