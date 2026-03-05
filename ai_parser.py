@@ -36,13 +36,19 @@ def _categories_str() -> str:
     return ", ".join(ALL_CATEGORIES)
 
 
+# Последняя ошибка AI — для диагностики
+last_ai_error: str | None = None
+
+
 def ai_parse_expenses(text: str) -> list[dict] | None:
     """
     Распарсить одну или несколько трат из текста с помощью Claude.
     Возвращает список: [{raw_description, amount, category}, ...]
     Возвращает None при ошибке API.
     """
+    global last_ai_error
     if not is_ai_available():
+        last_ai_error = "ANTHROPIC_API_KEY не задан"
         return None
 
     try:
@@ -89,9 +95,11 @@ def ai_parse_expenses(text: str) -> list[dict] | None:
                 "category": category,
             })
 
+        last_ai_error = None
         return results if results else None
 
     except Exception as e:
+        last_ai_error = f"{type(e).__name__}: {e}"
         logging.error(f"AI parse error: {e}", exc_info=True)
         return None
 

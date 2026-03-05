@@ -291,7 +291,12 @@ def detect_category(text: str) -> str:
     best_score = 0
 
     for category, keywords in CATEGORY_KEYWORDS.items():
-        score = sum(1 for kw in keywords if _fuzzy_match(text_lower, kw))
+        score = 0
+        for kw in keywords:
+            if kw in text_lower:
+                score += 2  # точное вхождение подстроки — приоритет
+            elif _fuzzy_match(text_lower, kw):
+                score += 1  # нечёткое совпадение
         if score > best_score:
             best_score = score
             best_category = category
@@ -343,25 +348,37 @@ def _split_by_verbs(text: str) -> list[str]:
     return parts
 
 
+def _split_by_amounts(text: str) -> list[str]:
+    """Разбить 'макароны 400 водка 300' → ['макароны 400', 'водка 300'].
+
+    Разделяет там, где после числа идёт пробел и новое слово (буква).
+    """
+    parts = re.split(r"(?<=\d)\s+(?=[а-яёА-ЯЁa-zA-Z])", text)
+    return parts if len(parts) > 1 else [text]
+
+
 def parse_multiple_expenses(text: str) -> list[dict]:
     """
     Разбить текст на несколько трат.
-    Разделители: перевод строки, ';', ' и ', глаголы покупки.
-    Fallback без AI — умное разбиение.
+    Разделители (по приоритету): перевод строки, ';', ' и ',
+    глаголы покупки, шаблон «слово число слово число».
     """
-    # Разбиваем по переводам строк и ';'
+    # 1. Разбиваем по переводам строк и ';'
     parts = re.split(r"\n|;\s*", text)
 
-    # Дополнительно разбиваем по ' и ' (если обе части содержат числа)
-    # и по глаголам покупки
+    # 2. Разбиваем по ' и ' (если обе части содержат числа),
+    #    затем по глаголам, затем по шаблону «слово число»
     expanded = []
     for part in parts:
         sub = re.split(r"\s+и\s+", part)
         if len(sub) > 1 and all(re.search(r"\d", s) for s in sub):
-            for s in sub:
-                expanded.extend(_split_by_verbs(s))
+            chunks = sub
         else:
-            expanded.extend(_split_by_verbs(part))
+            chunks = [part]
+
+        for chunk in chunks:
+            for verb_part in _split_by_verbs(chunk):
+                expanded.extend(_split_by_amounts(verb_part))
 
     results = []
     for part in expanded:

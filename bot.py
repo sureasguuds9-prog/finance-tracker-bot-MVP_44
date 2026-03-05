@@ -24,7 +24,7 @@ from aiogram.types import (
 
 from database import init_db, add_transaction, get_all_transactions, delete_transaction
 from parser import parse_expense, parse_multiple_expenses, CATEGORY_KEYWORDS
-from ai_parser import is_ai_available, ai_parse_expenses, ai_parse_photo
+from ai_parser import is_ai_available, ai_parse_expenses, ai_parse_photo, last_ai_error
 from analytics import (
     get_summary_this_month,
     get_summary_last_n_days,
@@ -149,6 +149,24 @@ async def cmd_categories(message: Message):
     await message.answer("\n".join(lines), parse_mode="HTML")
 
 
+@router.message(Command("ai_status"))
+async def cmd_ai_status(message: Message):
+    """Диагностика AI-парсера."""
+    from ai_parser import last_ai_error
+    if is_ai_available():
+        status = "AI доступен (Anthropic API подключён)"
+        # Пробуем тестовый запрос
+        test = ai_parse_expenses("кофе 300")
+        if test:
+            status += "\nТест: OK — AI работает корректно"
+        else:
+            status += f"\nТест: ОШИБКА — {last_ai_error or 'неизвестная'}"
+    else:
+        status = "AI НЕДОСТУПЕН\nПричина: ANTHROPIC_API_KEY не задан или anthropic не установлен"
+
+    await message.answer(f"<b>Статус AI:</b>\n{status}", parse_mode="HTML")
+
+
 @router.message(Command("delete"))
 async def cmd_delete(message: Message):
     user_id = message.from_user.id
@@ -194,14 +212,18 @@ async def handle_photo(message: Message):
         items = ai_parse_photo(photo_data)
     except Exception as e:
         logging.error(f"Ошибка обработки фото: {e}", exc_info=True)
-        await message.answer(f"Ошибка при распознавании фото: {e}")
+        await message.answer(
+            f"Ошибка AI при распознавании фото:\n<code>{type(e).__name__}: {e}</code>\n\n"
+            "Попробуйте написать траты текстом.",
+            parse_mode="HTML",
+        )
         return
 
     if not items:
         await message.answer(
             "Не удалось распознать траты на фото.\n"
             "Принимаю: чеки, скриншоты переписок с ценами, выписки из банка.\n"
-            "Попробуйте отправить изображение покрупнее."
+            "Попробуйте отправить фото покрупнее или напишите текстом."
         )
         return
 
@@ -303,7 +325,9 @@ async def handle_voice(message: Message):
         if items:
             await _save_multiple_expenses(message, items)
             return
-        logging.warning(f"AI вернул None для голосового: {text[:100]}")
+        from ai_parser import last_ai_error
+        if last_ai_error:
+            logging.warning(f"AI ошибка (voice): {last_ai_error}")
 
     # Fallback: локальный парсер
     items = parse_multiple_expenses(text)
@@ -431,7 +455,9 @@ async def handle_expense_text(message: Message):
         if items:
             await _save_multiple_expenses(message, items)
             return
-        logging.warning(f"AI вернул None для текста: {text[:100]}")
+        from ai_parser import last_ai_error
+        if last_ai_error:
+            logging.warning(f"AI ошибка: {last_ai_error} | текст: {text[:80]}")
 
     # Fallback: локальный парсер с поддержкой списков
     items = parse_multiple_expenses(text)
