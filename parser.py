@@ -197,6 +197,18 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
         "кредит", "рассрочк", "долг",
         "налог", "госпошлин", "штраф",
     ],
+    "Алкоголь": [
+        "пиво", "пивн", "пивко", "пивас",
+        "вино", "винн", "винишк", "вин ",
+        "водк", "водочк",
+        "виски", "коньяк", "коньяч", "бренди",
+        "ликёр", "ликер", "настойк",
+        "шампанск", "просекко", "игрист",
+        "текил", "абсент", "джин", "ром ",
+        "самогон", "сидр", "эль",
+        "алкогол", "спиртн", "выпивк", "бухл", "бухат", "бухнул",
+        "градус", "промилл",
+    ],
 }
 
 # Паттерны для извлечения суммы
@@ -216,7 +228,14 @@ def extract_amount(text: str) -> float | None:
     for pattern in AMOUNT_PATTERNS:
         match = re.search(pattern, text, re.IGNORECASE)
         if match:
-            amount_str = match.group(1).replace(" ", "").replace(",", ".")
+            amount_str = match.group(1).replace(" ", "")
+            # Обработка разделителя тысяч: 1.000 или 1,000 → 1000
+            if re.match(r"^\d{1,3}(\.\d{3})+$", amount_str):
+                amount_str = amount_str.replace(".", "")
+            elif re.match(r"^\d{1,3}(,\d{3})+$", amount_str):
+                amount_str = amount_str.replace(",", "")
+            else:
+                amount_str = amount_str.replace(",", ".")
             try:
                 amount = float(amount_str)
                 if 0.01 <= amount <= 10_000_000:

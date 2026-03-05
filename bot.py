@@ -106,7 +106,7 @@ async def cmd_history(message: Message):
         )
 
     lines.append(f"\nВсего записей: {len(transactions)}")
-    lines.append(f"Общая сумма: <b>{total:,.0f} руб.</b>")
+    lines.append(f"Общая сумма: <b>{_fmt(total)} руб.</b>")
 
     await message.answer("\n".join(lines), parse_mode="HTML")
 
@@ -198,7 +198,11 @@ async def handle_photo(message: Message):
         return
 
     if not items:
-        await message.answer("Не удалось распознать траты на фото. Попробуйте сфотографировать чек ближе.")
+        await message.answer(
+            "Не удалось распознать траты на фото.\n"
+            "Принимаю: чеки, скриншоты переписок с ценами, выписки из банка.\n"
+            "Попробуйте отправить изображение покрупнее."
+        )
         return
 
     await _save_multiple_expenses(message, items)
@@ -379,7 +383,7 @@ async def _save_multiple_expenses(message: Message, items: list[dict]):
     for i, r in enumerate(items, 1):
         lines.append(f"{i}. {r['raw_description'][:40]} — <b>{r['amount']:.0f} руб.</b> [{r['category']}]")
         total += r["amount"]
-    lines.append(f"\n<b>Итого: {total:,.0f} руб.</b>")
+    lines.append(f"\n<b>Итого: {_fmt(total)} руб.</b>")
     lines.append(f"\nСохранить все {len(items)} записей?")
 
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -496,7 +500,7 @@ async def cb_save_all(callback: CallbackQuery):
         lines.append(f"#{tx_id} {item['raw_description'][:40]} — {item['amount']:.0f} руб. [{item['category']}]")
         total += item["amount"]
 
-    lines.append(f"\n<b>Итого: {total:,.0f} руб.</b>")
+    lines.append(f"\n<b>Итого: {_fmt(total)} руб.</b>")
     await callback.message.edit_text("\n".join(lines), parse_mode="HTML")
     await callback.answer()
 
@@ -566,19 +570,24 @@ async def cb_select_category(callback: CallbackQuery):
 # ─── Вспомогательные функции ─────────────────────────────────
 
 
+def _fmt(n: float) -> str:
+    """Форматировать число с пробелом как разделитель тысяч (русская конвенция)."""
+    return f"{n:,.0f}".replace(",", " ")
+
+
 def _format_summary(title: str, summary: dict) -> str:
     lines = [
         f"<b>{title}</b>\n",
         f"Период: {summary['period']}",
         f"Операций: {summary['count']}",
-        f"Общая сумма: <b>{summary['total']:,.0f} руб.</b>\n",
+        f"Общая сумма: <b>{_fmt(summary['total'])} руб.</b>\n",
     ]
 
     if summary["by_category"]:
         lines.append("<b>По категориям:</b>")
         for cat in summary["by_category"]:
             bar = ">" * max(1, int(cat["percent"] / 8))
-            lines.append(f"  {bar} {cat['category']}: {cat['total']:,.0f} руб. ({cat['percent']}%)")
+            lines.append(f"  {bar} {cat['category']}: {_fmt(cat['total'])} руб. ({cat['percent']}%)")
     else:
         lines.append("Нет данных за этот период.")
 
