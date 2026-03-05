@@ -24,7 +24,7 @@ from aiogram.types import (
 
 from database import init_db, add_transaction, get_all_transactions, delete_transaction
 from parser import parse_expense, parse_multiple_expenses, CATEGORY_KEYWORDS
-from ai_parser import is_ai_available, ai_parse_expenses, ai_parse_photo, last_ai_error
+from ai_parser import is_ai_available, ai_parse_expenses, last_ai_error
 from analytics import (
     get_summary_this_month,
     get_summary_last_n_days,
@@ -55,10 +55,9 @@ async def cmd_start(message: Message):
         "Привет! Я — Smart Finance Tracker\n\n"
         "Просто напиши мне свою трату, например:\n"
         "  <i>Купил кофе за 300 рублей</i>\n"
-        "  <i>Такси до работы 450</i>\n"
-        "  <i>Гречка 300 и пиво 200</i>\n\n"
+        "  <i>Такси до работы 450</i>\n\n"
         "Я автоматически определю сумму и категорию.\n\n"
-        "Также принимаю голосовые и фото чеков!\n\n"
+        "Также принимаю голосовые сообщения!\n\n"
         "Команды: /help",
         parse_mode="HTML",
     )
@@ -80,7 +79,7 @@ async def cmd_help(message: Message):
         "  <i>«траты за месяц»</i>\n"
         "  <i>«покажи историю»</i>\n"
         "  <i>«топ трат»</i>\n\n"
-        "Также принимаю голосовые и фото чеков!",
+        "Также принимаю голосовые сообщения!",
         parse_mode="HTML",
     )
 
@@ -187,49 +186,6 @@ async def cmd_delete(message: Message):
         await message.answer(f"Запись #{tx_id} удалена.")
     else:
         await message.answer(f"Запись #{tx_id} не найдена.")
-
-
-# ─── Обработка фото (чеки) ─────────────────────────────────────
-
-
-@router.message(F.photo)
-async def handle_photo(message: Message):
-    """Обработка фото — распознаём чек через Groq Vision."""
-    if not is_ai_available():
-        await message.answer(
-            "Распознавание фото недоступно (не задан GROQ_API_KEY).\n"
-            "Напишите траты текстом.",
-        )
-        return
-
-    await message.answer("Анализирую фото...")
-
-    try:
-        photo = message.photo[-1]
-        file = await bot.get_file(photo.file_id)
-        file_bytes = await bot.download_file(file.file_path)
-        photo_data = file_bytes.read()
-
-        items = ai_parse_photo(photo_data)
-    except Exception as e:
-        logging.error(f"Ошибка обработки фото: {e}", exc_info=True)
-        await message.answer(
-            f"Ошибка при распознавании фото:\n<code>{type(e).__name__}: {e}</code>",
-            parse_mode="HTML",
-        )
-        return
-
-    if not items:
-        from ai_parser import last_ai_error as err
-        await message.answer(
-            f"Не удалось распознать траты на фото.\n"
-            f"<code>{err or ''}</code>\n"
-            f"Попробуйте фото покрупнее или напишите текстом.",
-            parse_mode="HTML",
-        )
-        return
-
-    await _save_multiple_expenses(message, items)
 
 
 # ─── Обработка голосовых сообщений ─────────────────────────────
