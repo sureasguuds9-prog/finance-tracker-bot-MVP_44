@@ -85,3 +85,54 @@ def get_top_expenses(limit: int = 5, user_id: int = 0) -> list[dict]:
     if df.empty:
         return []
     return df.nlargest(limit, "amount")[["created_at", "raw_description", "amount", "category"]].to_dict("records")
+
+
+def get_month_comparison(user_id: int = 0) -> dict:
+    """Сравнение текущего и прошлого месяца."""
+    now = datetime.now()
+
+    # Текущий месяц
+    cur_start = now.replace(day=1).strftime("%Y-%m-%d")
+    cur_end = now.strftime("%Y-%m-%d")
+    cur_txns = get_transactions_by_period(cur_start, cur_end, user_id)
+    cur_total = sum(t["amount"] for t in cur_txns)
+
+    # Прошлый месяц
+    first_of_month = now.replace(day=1)
+    prev_end = (first_of_month - timedelta(days=1))
+    prev_start = prev_end.replace(day=1).strftime("%Y-%m-%d")
+    prev_end_str = prev_end.strftime("%Y-%m-%d")
+    prev_txns = get_transactions_by_period(prev_start, prev_end_str, user_id)
+    prev_total = sum(t["amount"] for t in prev_txns)
+
+    # По категориям
+    cur_by_cat = {}
+    for t in cur_txns:
+        cur_by_cat[t["category"]] = cur_by_cat.get(t["category"], 0) + t["amount"]
+    prev_by_cat = {}
+    for t in prev_txns:
+        prev_by_cat[t["category"]] = prev_by_cat.get(t["category"], 0) + t["amount"]
+
+    all_cats = sorted(set(list(cur_by_cat.keys()) + list(prev_by_cat.keys())))
+    comparison = []
+    for cat in all_cats:
+        c = cur_by_cat.get(cat, 0)
+        p = prev_by_cat.get(cat, 0)
+        diff = c - p
+        comparison.append({"category": cat, "current": c, "previous": p, "diff": diff})
+
+    diff_total = cur_total - prev_total
+    if prev_total > 0:
+        diff_pct = (diff_total / prev_total) * 100
+    else:
+        diff_pct = 0
+
+    return {
+        "current_total": cur_total,
+        "previous_total": prev_total,
+        "diff": diff_total,
+        "diff_pct": diff_pct,
+        "current_count": len(cur_txns),
+        "previous_count": len(prev_txns),
+        "by_category": comparison,
+    }

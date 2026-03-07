@@ -80,6 +80,28 @@ def init_db():
             ON transactions(user_id)
         """)
 
+    # Таблица бюджетов
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS budgets (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                category TEXT NOT NULL,
+                monthly_limit DOUBLE PRECISION NOT NULL,
+                UNIQUE(user_id, category)
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS budgets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                category TEXT NOT NULL,
+                monthly_limit REAL NOT NULL,
+                UNIQUE(user_id, category)
+            )
+        """)
+
     conn.commit()
     cur.close()
     conn.close()
@@ -172,6 +194,33 @@ def get_transactions_by_category(category: str, user_id: int = 0) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def update_transaction(tx_id: int, user_id: int, **kwargs) -> bool:
+    """Обновить поля транзакции. Допустимые поля: amount, category, raw_description."""
+    allowed = {"amount", "category", "raw_description"}
+    fields = {k: v for k, v in kwargs.items() if k in allowed and v is not None}
+    if not fields:
+        return False
+
+    conn = get_connection()
+    cur = conn.cursor()
+    set_parts = []
+    values = []
+    for k, v in fields.items():
+        set_parts.append(f"{k} = {_ph()}")
+        values.append(v)
+    values.extend([tx_id, user_id])
+
+    cur.execute(
+        f"UPDATE transactions SET {', '.join(set_parts)} WHERE id = {_ph()} AND user_id = {_ph()}",
+        tuple(values),
+    )
+    updated = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return updated
+
+
 def delete_transaction(tx_id: int, user_id: int = 0) -> bool:
     """Удалить транзакцию по id (только свою). Возвращает True если запись была удалена."""
     conn = get_connection()
@@ -179,6 +228,61 @@ def delete_transaction(tx_id: int, user_id: int = 0) -> bool:
     cur.execute(
         f"DELETE FROM transactions WHERE id = {_ph()} AND user_id = {_ph()}",
         (tx_id, user_id),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
+
+
+# ─── Бюджеты ──────────────────────────────────────────────────
+
+
+def set_budget(user_id: int, category: str, monthly_limit: float):
+    """Установить месячный бюджет для категории."""
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO budgets (user_id, category, monthly_limit) VALUES ({_ph(3)}) "
+            f"ON CONFLICT (user_id, category) DO UPDATE SET monthly_limit = {_ph()}",
+            (user_id, category, monthly_limit, monthly_limit),
+        )
+    else:
+        cur.execute(
+            f"INSERT OR REPLACE INTO budgets (user_id, category, monthly_limit) VALUES ({_ph(3)})",
+            (user_id, category, monthly_limit),
+        )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def get_budgets(user_id: int) -> list[dict]:
+    """Получить все бюджеты пользователя."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT category, monthly_limit FROM budgets WHERE user_id = {_ph()} ORDER BY category",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def delete_budget(user_id: int, category: str) -> bool:
+    """Удалить бюджет для категории."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM budgets WHERE user_id = {_ph()} AND category = {_ph()}",
+        (user_id, category),
     )
     deleted = cur.rowcount > 0
     conn.commit()

@@ -1,13 +1,19 @@
 """Smart Finance Tracker — Telegram-бот на aiogram 3."""
 
 import asyncio
+import csv
 import io
 import logging
 import os
 import re
 import sys
 import tempfile
+from datetime import datetime
 from dotenv import load_dotenv
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 import speech_recognition as sr
 from pydub import AudioSegment
@@ -20,15 +26,21 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     BotCommand,
+    BufferedInputFile,
 )
 
-from database import init_db, add_transaction, get_all_transactions, delete_transaction
+from database import (
+    init_db, add_transaction, get_all_transactions, delete_transaction,
+    update_transaction, get_transactions_by_period,
+    set_budget, get_budgets, delete_budget,
+)
 from parser import parse_expense, parse_multiple_expenses, CATEGORY_KEYWORDS
 from ai_parser import is_ai_available, ai_parse_expenses, last_ai_error
 from analytics import (
     get_summary_this_month,
     get_summary_last_n_days,
     get_top_expenses,
+    get_month_comparison,
 )
 
 load_dotenv()
@@ -53,11 +65,10 @@ ALL_CATEGORIES = list(CATEGORY_KEYWORDS.keys()) + ["Другое"]
 async def cmd_start(message: Message):
     await message.answer(
         "Привет! Я — Smart Finance Tracker\n\n"
-        "Просто напиши мне свою трату, например:\n"
-        "  <i>Купил кофе за 300 рублей</i>\n"
-        "  <i>Такси до работы 450</i>\n\n"
-        "Я автоматически определю сумму и категорию.\n\n"
-        "Также принимаю голосовые сообщения!\n\n"
+        "Просто напиши трату, например:\n"
+        "  <i>Кофе 300</i>\n"
+        "  <i>Такси 450</i>\n"
+        "  <i>макароны 400 водка 300</i>\n\n"
         "Команды: /help",
         parse_mode="HTML",
     )
@@ -66,20 +77,28 @@ async def cmd_start(message: Message):
 @router.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "<b>Команды:</b>\n\n"
-        "Просто напиши трату текстом — я сохраню\n"
+        "<b>Основные:</b>\n"
+        "Напиши трату текстом или голосовым\n"
         "/history — последние операции\n"
         "/month — аналитика за месяц\n"
         "/week — аналитика за неделю\n"
         "/top — топ крупных трат\n"
-        "/categories — список категорий\n"
+        "/categories — категории\n\n"
+        "<b>Управление:</b>\n"
+        "/edit &lt;ID&gt; сумма 500 — изменить сумму\n"
+        "/edit &lt;ID&gt; категория Еда — изменить категорию\n"
         "/delete &lt;ID&gt; — удалить запись\n\n"
-        "<b>Можно и без команд:</b>\n"
-        "  <i>«аналитика за неделю»</i>\n"
-        "  <i>«траты за месяц»</i>\n"
-        "  <i>«покажи историю»</i>\n"
-        "  <i>«топ трат»</i>\n\n"
-        "Также принимаю голосовые сообщения!",
+        "<b>Бюджет:</b>\n"
+        "/budget Продукты 15000 — лимит на месяц\n"
+        "/budget — показать все бюджеты\n"
+        "/budget_del Продукты — удалить лимит\n\n"
+        "<b>Аналитика:</b>\n"
+        "/compare — сравнить с прошлым месяцем\n"
+        "/chart — график расходов по категориям\n"
+        "/export — скачать CSV\n\n"
+        "<b>Доходы:</b>\n"
+        "/income 50000 Зарплата — записать доход\n"
+        "/balance — баланс (доходы - расходы)",
         parse_mode="HTML",
     )
 
@@ -148,24 +167,322 @@ async def cmd_categories(message: Message):
     await message.answer("\n".join(lines), parse_mode="HTML")
 
 
+# ─── Редактирование записей (/edit) ──────────────────────────
+
+
+@router.message(Command("edit"))
+async def cmd_edit(message: Message):
+    """Редактировать запись: /edit 5 сумма 500 или /edit 5 категория Еда"""
+    user_id = message.from_user.id
+    parts = message.text.split(maxsplit=3)
+
+    if len(parts) < 4:
+        await message.answer(
+            "Формат:\n"
+            "/edit &lt;ID&gt; сумма 500\n"
+            "/edit &lt;ID&gt; категория Продукты",
+            parse_mode="HTML",
+        )
+        return
+
+    try:
+        tx_id = int(parts[1])
+    except ValueError:
+        await message.answer("ID должен быть числом.")
+        return
+
+    field = parts[2].lower()
+    value = parts[3].strip()
+
+    if field in ("сумма", "amount"):
+        try:
+            amount = float(value.replace(",", ".").replace(" ", ""))
+            if update_transaction(tx_id, user_id, amount=amount):
+                await message.answer(f"Запись #{tx_id}: сумма изменена на {_fmt(amount)} руб.")
+            else:
+                await message.answer(f"Запись #{tx_id} не найдена.")
+        except ValueError:
+            await message.answer("Некорректная сумма.")
+    elif field in ("категория", "category", "кат"):
+        # Ищем категорию по началу слова
+        matched = None
+        for cat in ALL_CATEGORIES:
+            if cat.lower().startswith(value.lower()):
+                matched = cat
+                break
+        if not matched:
+            await message.answer(f"Категория «{value}» не найдена. /categories")
+            return
+        if update_transaction(tx_id, user_id, category=matched):
+            await message.answer(f"Запись #{tx_id}: категория изменена на {matched}.")
+        else:
+            await message.answer(f"Запись #{tx_id} не найдена.")
+    else:
+        await message.answer("Можно менять: сумма, категория")
+
+
+# ─── Бюджет (/budget) ────────────────────────────────────────
+
+
+@router.message(Command("budget"))
+async def cmd_budget(message: Message):
+    """Установить или показать бюджет: /budget Продукты 15000"""
+    user_id = message.from_user.id
+    parts = message.text.split(maxsplit=2)
+
+    if len(parts) == 1:
+        # Показать все бюджеты
+        budgets = get_budgets(user_id)
+        if not budgets:
+            await message.answer("Бюджеты не установлены.\nУстановить: /budget Продукты 15000")
+            return
+
+        # Получаем траты за текущий месяц
+        now = datetime.now()
+        start = now.replace(day=1).strftime("%Y-%m-%d")
+        end = now.strftime("%Y-%m-%d")
+        txns = get_transactions_by_period(start, end, user_id)
+        spent_by_cat = {}
+        for t in txns:
+            spent_by_cat[t["category"]] = spent_by_cat.get(t["category"], 0) + t["amount"]
+
+        lines = ["<b>Бюджеты на месяц:</b>\n"]
+        for b in budgets:
+            cat = b["category"]
+            limit = b["monthly_limit"]
+            spent = spent_by_cat.get(cat, 0)
+            pct = (spent / limit * 100) if limit > 0 else 0
+            bar_len = min(10, int(pct / 10))
+            bar = "█" * bar_len + "░" * (10 - bar_len)
+            status = "!!!" if pct >= 90 else ""
+            lines.append(f"{bar} {cat}: {_fmt(spent)}/{_fmt(limit)} руб. ({pct:.0f}%) {status}")
+
+        await message.answer("\n".join(lines), parse_mode="HTML")
+        return
+
+    if len(parts) < 3:
+        await message.answer("Формат: /budget Продукты 15000")
+        return
+
+    category = parts[1]
+    # Ищем категорию
+    matched = None
+    for cat in ALL_CATEGORIES:
+        if cat.lower().startswith(category.lower()):
+            matched = cat
+            break
+    if not matched:
+        await message.answer(f"Категория «{category}» не найдена. /categories")
+        return
+
+    try:
+        limit = float(parts[2].replace(",", ".").replace(" ", ""))
+    except ValueError:
+        await message.answer("Лимит должен быть числом.")
+        return
+
+    set_budget(user_id, matched, limit)
+    await message.answer(f"Бюджет установлен: {matched} — {_fmt(limit)} руб./мес.")
+
+
+@router.message(Command("budget_del"))
+async def cmd_budget_del(message: Message):
+    """Удалить бюджет: /budget_del Продукты"""
+    user_id = message.from_user.id
+    parts = message.text.split(maxsplit=1)
+    if len(parts) < 2:
+        await message.answer("Формат: /budget_del Продукты")
+        return
+
+    category = parts[1].strip()
+    matched = None
+    for cat in ALL_CATEGORIES:
+        if cat.lower().startswith(category.lower()):
+            matched = cat
+            break
+    if not matched:
+        await message.answer(f"Категория «{category}» не найдена.")
+        return
+
+    if delete_budget(user_id, matched):
+        await message.answer(f"Бюджет для «{matched}» удалён.")
+    else:
+        await message.answer(f"Бюджет для «{matched}» не был установлен.")
+
+
+# ─── Сравнение месяцев (/compare) ────────────────────────────
+
+
+@router.message(Command("compare"))
+async def cmd_compare(message: Message):
+    user_id = message.from_user.id
+    cmp = get_month_comparison(user_id)
+
+    if cmp["current_count"] == 0 and cmp["previous_count"] == 0:
+        await message.answer("Нет данных для сравнения.")
+        return
+
+    arrow = "↑" if cmp["diff"] > 0 else ("↓" if cmp["diff"] < 0 else "=")
+    sign = "+" if cmp["diff"] > 0 else ""
+
+    lines = [
+        "<b>Сравнение с прошлым месяцем:</b>\n",
+        f"Этот месяц: <b>{_fmt(cmp['current_total'])} руб.</b> ({cmp['current_count']} операций)",
+        f"Прошлый:    <b>{_fmt(cmp['previous_total'])} руб.</b> ({cmp['previous_count']} операций)",
+        f"Разница: {arrow} {sign}{_fmt(cmp['diff'])} руб. ({sign}{cmp['diff_pct']:.0f}%)\n",
+    ]
+
+    if cmp["by_category"]:
+        lines.append("<b>По категориям:</b>")
+        for c in cmp["by_category"]:
+            sign_c = "+" if c["diff"] > 0 else ""
+            lines.append(f"  {c['category']}: {_fmt(c['current'])} vs {_fmt(c['previous'])} ({sign_c}{_fmt(c['diff'])})")
+
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+# ─── График (/chart) ─────────────────────────────────────────
+
+
+@router.message(Command("chart"))
+async def cmd_chart(message: Message):
+    user_id = message.from_user.id
+    summary = get_summary_this_month(user_id)
+
+    if not summary["by_category"]:
+        await message.answer("Нет данных за этот месяц.")
+        return
+
+    cats = [c["category"] for c in summary["by_category"]]
+    totals = [c["total"] for c in summary["by_category"]]
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    colors = plt.cm.Set3.colors[:len(cats)]
+    ax.barh(cats, totals, color=colors)
+    ax.set_xlabel("Руб.")
+    ax.set_title(f"Расходы за {summary['period']}")
+    for i, v in enumerate(totals):
+        ax.text(v + max(totals) * 0.01, i, f"{v:,.0f}".replace(",", " "), va="center", fontsize=9)
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=100)
+    plt.close(fig)
+    buf.seek(0)
+
+    photo = BufferedInputFile(buf.read(), filename="chart.png")
+    await message.answer_photo(photo, caption=f"Расходы за {summary['period']}: {_fmt(summary['total'])} руб.")
+
+
+# ─── Экспорт CSV (/export) ───────────────────────────────────
+
+
+@router.message(Command("export"))
+async def cmd_export(message: Message):
+    user_id = message.from_user.id
+    transactions = get_all_transactions(user_id)
+    if not transactions:
+        await message.answer("Нет записей для экспорта.")
+        return
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Дата", "Описание", "Сумма", "Категория"])
+    for t in transactions:
+        writer.writerow([t["id"], str(t["created_at"])[:19], t["raw_description"], t["amount"], t["category"]])
+
+    data = output.getvalue().encode("utf-8-sig")  # BOM для Excel
+    doc = BufferedInputFile(data, filename="expenses.csv")
+    await message.answer_document(doc, caption=f"Экспорт: {len(transactions)} записей")
+
+
+# ─── Доходы (/income, /balance) ──────────────────────────────
+
+
+@router.message(Command("income"))
+async def cmd_income(message: Message):
+    """Записать доход: /income 50000 Зарплата"""
+    user_id = message.from_user.id
+    parts = message.text.split(maxsplit=2)
+
+    if len(parts) < 2:
+        await message.answer("Формат: /income 50000 Зарплата")
+        return
+
+    try:
+        amount = float(parts[1].replace(",", ".").replace(" ", ""))
+    except ValueError:
+        await message.answer("Сумма должна быть числом.")
+        return
+
+    desc = parts[2] if len(parts) > 2 else "Доход"
+
+    tx_id = add_transaction(
+        raw_description=desc,
+        amount=-amount,  # Доходы — отрицательные суммы (чтобы отличать от расходов)
+        category="Доход",
+        user_id=user_id,
+    )
+    await message.answer(f"Доход записан: +{_fmt(amount)} руб. — {desc} (#{tx_id})")
+
+
+@router.message(Command("balance"))
+async def cmd_balance(message: Message):
+    user_id = message.from_user.id
+    transactions = get_all_transactions(user_id)
+    if not transactions:
+        await message.answer("Нет записей.")
+        return
+
+    income = sum(abs(t["amount"]) for t in transactions if t["amount"] < 0)
+    expenses = sum(t["amount"] for t in transactions if t["amount"] > 0)
+    balance = income - expenses
+
+    # За текущий месяц
+    now = datetime.now()
+    start = now.replace(day=1).strftime("%Y-%m-%d")
+    end = now.strftime("%Y-%m-%d")
+    month_txns = get_transactions_by_period(start, end, user_id)
+    month_income = sum(abs(t["amount"]) for t in month_txns if t["amount"] < 0)
+    month_expenses = sum(t["amount"] for t in month_txns if t["amount"] > 0)
+    month_balance = month_income - month_expenses
+
+    lines = [
+        "<b>Баланс:</b>\n",
+        f"<b>За всё время:</b>",
+        f"  Доходы: +{_fmt(income)} руб.",
+        f"  Расходы: -{_fmt(expenses)} руб.",
+        f"  Баланс: <b>{_fmt(balance)} руб.</b>\n",
+        f"<b>За текущий месяц:</b>",
+        f"  Доходы: +{_fmt(month_income)} руб.",
+        f"  Расходы: -{_fmt(month_expenses)} руб.",
+        f"  Баланс: <b>{_fmt(month_balance)} руб.</b>",
+    ]
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+# ─── AI диагностика (/ai_status) ─────────────────────────────
+
+
 @router.message(Command("ai_status"))
 async def cmd_ai_status(message: Message):
-    """Диагностика AI-парсера."""
     from ai_parser import last_ai_error, GROQ_API_KEY, TEXT_MODEL
     if is_ai_available():
         key_preview = GROQ_API_KEY[:8] + "..." + GROQ_API_KEY[-4:] if len(GROQ_API_KEY) > 12 else "короткий"
         status = f"AI доступен\nКлюч: {key_preview}\nМодель: {TEXT_MODEL}"
-        # Пробуем тестовый запрос
         test = ai_parse_expenses("кофе 300")
         if test:
-            status += f"\nТест: OK — {test}"
+            status += f"\nТест: OK"
         else:
             from ai_parser import last_ai_error as err
             status += f"\nТест: ОШИБКА\n{err or 'неизвестная'}"
     else:
-        status = "AI НЕДОСТУПЕН\nПричина: ANTHROPIC_API_KEY не задан или anthropic не установлен"
+        status = "AI НЕДОСТУПЕН\nПричина: GROQ_API_KEY не задан или groq не установлен"
 
     await message.answer(f"<b>Статус AI:</b>\n<code>{status}</code>", parse_mode="HTML")
+
+
+# ─── Удаление (/delete) ──────────────────────────────────────
 
 
 @router.message(Command("delete"))
@@ -197,18 +514,15 @@ async def _transcribe_voice(message: Message) -> str | None:
     file = await bot.get_file(voice.file_id)
     file_bytes = await bot.download_file(file.file_path)
 
-    # Сохраняем во временный файл (pydub надёжнее работает с файлами)
     with tempfile.NamedTemporaryFile(suffix=".ogg", delete=False) as ogg_file:
         ogg_file.write(file_bytes.read())
         ogg_path = ogg_file.name
 
     try:
-        # Конвертируем OGG -> WAV через pydub + ffmpeg
         audio = AudioSegment.from_file(ogg_path, format="ogg")
         wav_path = ogg_path.replace(".ogg", ".wav")
         audio.export(wav_path, format="wav")
 
-        # Распознаём через Google Speech Recognition (бесплатно)
         recognizer = sr.Recognizer()
         with sr.AudioFile(wav_path) as source:
             audio_data = recognizer.record(source)
@@ -222,7 +536,6 @@ async def _transcribe_voice(message: Message) -> str | None:
         logging.error(f"Голосовое: ошибка Google API: {e}")
         return None
     finally:
-        # Чистим временные файлы
         for p in [ogg_path, ogg_path.replace(".ogg", ".wav")]:
             try:
                 os.unlink(p)
@@ -232,7 +545,6 @@ async def _transcribe_voice(message: Message) -> str | None:
 
 @router.message(F.voice)
 async def handle_voice(message: Message):
-    """Обработка голосовых сообщений — распознаём и обрабатываем как текст."""
     await message.answer("Распознаю голосовое сообщение...")
 
     try:
@@ -246,46 +558,20 @@ async def handle_voice(message: Message):
         await message.answer("Не удалось распознать речь. Попробуйте ещё раз или напишите текстом.")
         return
 
-    user_id = message.from_user.id
-
-    # Проверяем, не запрос ли это аналитики
     intent = _detect_query_intent(text)
-    if intent == "week":
+    if intent:
         await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
-        await cmd_week(message)
-        return
-    elif intent == "month":
-        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
-        await cmd_month(message)
-        return
-    elif intent == "history":
-        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
-        await cmd_history(message)
-        return
-    elif intent == "top":
-        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
-        await cmd_top(message)
-        return
-    elif intent == "categories":
-        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
-        await cmd_categories(message)
-        return
-    elif intent == "help":
-        await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
-        await cmd_help(message)
+        await _handle_intent(intent, message)
         return
 
     await message.answer(f"Распознано: <i>{text}</i>", parse_mode="HTML")
 
-    # Пробуем AI-парсинг
+    # AI-парсинг
     if is_ai_available():
         items = ai_parse_expenses(text)
         if items:
             await _save_multiple_expenses(message, items)
             return
-        from ai_parser import last_ai_error
-        if last_ai_error:
-            logging.warning(f"AI ошибка (voice): {last_ai_error}")
 
     # Fallback: локальный парсер
     items = parse_multiple_expenses(text)
@@ -298,32 +584,29 @@ async def handle_voice(message: Message):
 
 # ─── Распознавание текстовых запросов ─────────────────────────
 
-# Паттерны для распознавания запросов (без slash-команд)
 _QUERY_PATTERNS: list[tuple[str, str]] = [
-    # Аналитика за неделю
     (r"(?:аналитик|стат[иі]стик|трат|расход|отчёт|отчет).*(?:недел|7\s*дн)", "week"),
     (r"(?:за\s+недел|за\s+7\s*дн)", "week"),
     (r"(?:недел).*(?:аналитик|стат|трат|расход|отчёт|отчет)", "week"),
-    # Аналитика за месяц
     (r"(?:аналитик|стат[иі]стик|трат|расход|отчёт|отчет).*(?:месяц|30\s*дн)", "month"),
     (r"(?:за\s+месяц|за\s+30\s*дн)", "month"),
     (r"(?:месяц).*(?:аналитик|стат|трат|расход|отчёт|отчет)", "month"),
-    # История
     (r"(?:истори|послед|покажи.*(?:запис|операц|трат))", "history"),
     (r"(?:мои\s+(?:трат|расход|операц|запис))", "history"),
     (r"(?:все\s+(?:трат|расход|операц|запис))", "history"),
-    # Топ
     (r"(?:топ|крупн|больш).*(?:трат|расход|покуп)", "top"),
     (r"(?:самые\s+(?:дорог|крупн|больш))", "top"),
-    # Категории
     (r"(?:категори|список\s+категори|какие\s+категори)", "categories"),
-    # Помощь
     (r"(?:помо[гщ]|что\s+(?:ты\s+)?умеешь|как\s+пользовать|команд)", "help"),
+    (r"(?:сравн|сравни|прошл.*месяц)", "compare"),
+    (r"(?:график|диаграмм|chart)", "chart"),
+    (r"(?:баланс|сальдо|итого)", "balance"),
+    (r"(?:бюджет|лимит)", "budget"),
+    (r"(?:экспорт|скачать|csv)", "export"),
 ]
 
 
 def _detect_query_intent(text: str) -> str | None:
-    """Определяет, является ли текст запросом аналитики/истории."""
     lower = text.lower().strip()
     for pattern, intent in _QUERY_PATTERNS:
         if re.search(pattern, lower):
@@ -331,15 +614,55 @@ def _detect_query_intent(text: str) -> str | None:
     return None
 
 
+async def _handle_intent(intent: str, message: Message):
+    """Выполнить распознанный intent."""
+    handlers = {
+        "week": cmd_week,
+        "month": cmd_month,
+        "history": cmd_history,
+        "top": cmd_top,
+        "categories": cmd_categories,
+        "help": cmd_help,
+        "compare": cmd_compare,
+        "chart": cmd_chart,
+        "balance": cmd_balance,
+        "budget": cmd_budget,
+        "export": cmd_export,
+    }
+    handler = handlers.get(intent)
+    if handler:
+        await handler(message)
+
+
 # ─── Сохранение нескольких трат ────────────────────────────────
 
 
+async def _check_budget_warning(user_id: int, category: str) -> str | None:
+    """Проверить, не превышен ли бюджет после добавления траты."""
+    budgets = get_budgets(user_id)
+    budget_map = {b["category"]: b["monthly_limit"] for b in budgets}
+    if category not in budget_map:
+        return None
+
+    limit = budget_map[category]
+    now = datetime.now()
+    start = now.replace(day=1).strftime("%Y-%m-%d")
+    end = now.strftime("%Y-%m-%d")
+    txns = get_transactions_by_period(start, end, user_id)
+    spent = sum(t["amount"] for t in txns if t["category"] == category and t["amount"] > 0)
+
+    pct = (spent / limit * 100) if limit > 0 else 0
+    if pct >= 100:
+        return f"Бюджет {category} ПРЕВЫШЕН: {_fmt(spent)}/{_fmt(limit)} руб. ({pct:.0f}%)"
+    elif pct >= 80:
+        return f"Внимание: {category} — {_fmt(spent)}/{_fmt(limit)} руб. ({pct:.0f}%)"
+    return None
+
+
 async def _save_multiple_expenses(message: Message, items: list[dict]):
-    """Сохранить список трат и показать результат."""
     user_id = message.from_user.id
 
     if len(items) == 1:
-        # Одна трата — показываем с кнопками подтверждения
         pending_expenses[user_id] = items[0]
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [
@@ -359,8 +682,7 @@ async def _save_multiple_expenses(message: Message, items: list[dict]):
         )
         return
 
-    # Несколько трат — показываем с кнопками "Сохранить все" / "Отмена"
-    pending_expenses[user_id] = items  # сохраняем список
+    pending_expenses[user_id] = items
     lines = ["<b>Распознано несколько трат:</b>\n"]
     total = 0
     for i, r in enumerate(items, 1):
@@ -386,28 +708,12 @@ async def handle_expense_text(message: Message):
     user_id = message.from_user.id
     text = message.text.strip()
 
-    # Сначала проверяем, не запрос ли это аналитики/истории
     intent = _detect_query_intent(text)
-    if intent == "week":
-        await cmd_week(message)
-        return
-    elif intent == "month":
-        await cmd_month(message)
-        return
-    elif intent == "history":
-        await cmd_history(message)
-        return
-    elif intent == "top":
-        await cmd_top(message)
-        return
-    elif intent == "categories":
-        await cmd_categories(message)
-        return
-    elif intent == "help":
-        await cmd_help(message)
+    if intent:
+        await _handle_intent(intent, message)
         return
 
-    # Пробуем AI-парсинг (множественные траты + умная категоризация)
+    # AI-парсинг
     if is_ai_available():
         items = ai_parse_expenses(text)
         if items:
@@ -417,17 +723,15 @@ async def handle_expense_text(message: Message):
         if last_ai_error:
             logging.warning(f"AI ошибка: {last_ai_error} | текст: {text[:80]}")
 
-    # Fallback: локальный парсер с поддержкой списков
+    # Fallback: локальный парсер
     items = parse_multiple_expenses(text)
     if items:
         await _save_multiple_expenses(message, items)
         return
 
-    # Ничего не распознано
     await message.answer(
         "Не удалось определить сумму. Попробуй указать её явно, например:\n"
-        "<i>Кофе 300</i>\n"
-        "<i>Гречка 300 и пиво 200</i>",
+        "<i>Кофе 300</i>",
         parse_mode="HTML",
     )
 
@@ -443,7 +747,6 @@ async def cb_save(callback: CallbackQuery):
         await callback.answer("Данные устарели, введите трату заново.")
         return
 
-    # Если это список (не должно быть, но на всякий случай)
     if isinstance(data, list):
         data = data[0]
 
@@ -454,12 +757,18 @@ async def cb_save(callback: CallbackQuery):
         user_id=user_id,
     )
 
-    await callback.message.edit_text(
+    text = (
         f"<b>Сохранено!</b> (ID: {tx_id})\n"
         f"{data['amount']:.0f} руб. — {data['category']}\n"
-        f"<i>{data['raw_description']}</i>",
-        parse_mode="HTML",
+        f"<i>{data['raw_description']}</i>"
     )
+
+    # Проверка бюджета
+    warning = await _check_budget_warning(user_id, data["category"])
+    if warning:
+        text += f"\n\n⚠️ {warning}"
+
+    await callback.message.edit_text(text, parse_mode="HTML")
     await callback.answer()
 
 
@@ -476,6 +785,7 @@ async def cb_save_all(callback: CallbackQuery):
 
     lines = [f"<b>Сохранено {len(data)} записей:</b>\n"]
     total = 0
+    warnings = set()
     for item in data:
         tx_id = add_transaction(
             raw_description=item["raw_description"],
@@ -486,7 +796,14 @@ async def cb_save_all(callback: CallbackQuery):
         lines.append(f"#{tx_id} {item['raw_description'][:40]} — {item['amount']:.0f} руб. [{item['category']}]")
         total += item["amount"]
 
+        w = await _check_budget_warning(user_id, item["category"])
+        if w:
+            warnings.add(w)
+
     lines.append(f"\n<b>Итого: {_fmt(total)} руб.</b>")
+    for w in warnings:
+        lines.append(f"\n⚠️ {w}")
+
     await callback.message.edit_text("\n".join(lines), parse_mode="HTML")
     await callback.answer()
 
@@ -506,7 +823,6 @@ async def cb_change_category(callback: CallbackQuery):
         await callback.answer("Данные устарели, введите трату заново.")
         return
 
-    # Строим клавиатуру с категориями (по 2 в ряд)
     buttons = []
     row = []
     for cat in ALL_CATEGORIES:
@@ -535,7 +851,6 @@ async def cb_select_category(callback: CallbackQuery):
 
     data["category"] = category
 
-    # Сохраняем сразу
     tx_id = add_transaction(
         raw_description=data["raw_description"],
         amount=data["amount"],
@@ -544,12 +859,17 @@ async def cb_select_category(callback: CallbackQuery):
     )
     pending_expenses.pop(user_id, None)
 
-    await callback.message.edit_text(
+    text = (
         f"<b>Сохранено!</b> (ID: {tx_id})\n"
         f"{data['amount']:.0f} руб. — {data['category']}\n"
-        f"<i>{data['raw_description']}</i>",
-        parse_mode="HTML",
+        f"<i>{data['raw_description']}</i>"
     )
+
+    warning = await _check_budget_warning(user_id, category)
+    if warning:
+        text += f"\n\n⚠️ {warning}"
+
+    await callback.message.edit_text(text, parse_mode="HTML")
     await callback.answer()
 
 
@@ -557,7 +877,7 @@ async def cb_select_category(callback: CallbackQuery):
 
 
 def _fmt(n: float) -> str:
-    """Форматировать число с пробелом как разделитель тысяч (русская конвенция)."""
+    """Форматировать число с пробелом как разделитель тысяч."""
     return f"{n:,.0f}".replace(",", " ")
 
 
@@ -586,13 +906,11 @@ def _format_summary(title: str, summary: dict) -> str:
 async def main():
     init_db()
 
-    # Проверяем доступность AI
     if is_ai_available():
-        logging.info("AI-парсер доступен (Anthropic API)")
+        logging.info("AI-парсер доступен (Groq API)")
     else:
-        logging.warning("AI-парсер НЕДОСТУПЕН — фото и умная категоризация не работают!")
+        logging.warning("AI-парсер НЕДОСТУПЕН — умная категоризация не работает")
 
-    # Регистрируем команды в меню Telegram
     await bot.set_my_commands([
         BotCommand(command="start", description="Начать работу"),
         BotCommand(command="help", description="Помощь и команды"),
@@ -600,7 +918,14 @@ async def main():
         BotCommand(command="month", description="Аналитика за месяц"),
         BotCommand(command="week", description="Аналитика за неделю"),
         BotCommand(command="top", description="Топ крупных трат"),
-        BotCommand(command="categories", description="Список категорий"),
+        BotCommand(command="compare", description="Сравнить месяцы"),
+        BotCommand(command="chart", description="График расходов"),
+        BotCommand(command="budget", description="Бюджеты"),
+        BotCommand(command="balance", description="Баланс"),
+        BotCommand(command="export", description="Экспорт CSV"),
+        BotCommand(command="income", description="Записать доход"),
+        BotCommand(command="categories", description="Категории"),
+        BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
     ])
 
