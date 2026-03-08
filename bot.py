@@ -353,8 +353,15 @@ async def cmd_chart(message: Message):
         await message.answer("Нет данных за этот месяц.")
         return
 
-    cats = [c["category"] for c in summary["by_category"]]
-    totals = [c["total"] for c in summary["by_category"]]
+    # Только расходы (без доходов)
+    expense_cats = [c for c in summary["by_category"] if c["category"] != "Доход"]
+    if not expense_cats:
+        await message.answer("Нет расходов за этот месяц.")
+        return
+
+    cats = [c["category"] for c in expense_cats]
+    totals = [c["total"] for c in expense_cats]
+    expenses_total = sum(totals)
 
     fig, ax = plt.subplots(figsize=(8, 5))
     colors = plt.cm.Set3.colors[:len(cats)]
@@ -370,8 +377,21 @@ async def cmd_chart(message: Message):
     plt.close(fig)
     buf.seek(0)
 
+    # Считаем доходы за месяц
+    now = datetime.now()
+    start = now.replace(day=1).strftime("%Y-%m-%d")
+    end = now.strftime("%Y-%m-%d")
+    month_txns = get_transactions_by_period(start, end, user_id)
+    income = sum(abs(t["amount"]) for t in month_txns if t["amount"] < 0)
+    balance = income - expenses_total
+
+    caption = f"Расходы: {_fmt(expenses_total)} руб."
+    if income > 0:
+        caption += f"\nДоходы: +{_fmt(income)} руб."
+        caption += f"\nИтого: {_fmt(balance)} руб."
+
     photo = BufferedInputFile(buf.read(), filename="chart.png")
-    await message.answer_photo(photo, caption=f"Расходы за {summary['period']}: {_fmt(summary['total'])} руб.")
+    await message.answer_photo(photo, caption=caption)
 
 
 # ─── Экспорт CSV (/export) ───────────────────────────────────
