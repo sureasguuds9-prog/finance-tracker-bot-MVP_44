@@ -27,6 +27,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     BotCommand,
     BufferedInputFile,
+    WebAppInfo,
 )
 
 from database import (
@@ -48,6 +49,8 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 if not BOT_TOKEN:
     sys.exit("Ошибка: задайте BOT_TOKEN в файле .env")
+
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 
 bot = Bot(token=BOT_TOKEN)
 router = Router()
@@ -98,9 +101,29 @@ async def cmd_help(message: Message):
         "/export — скачать CSV\n\n"
         "<b>Доходы:</b>\n"
         "/income 50000 Зарплата — записать доход\n"
-        "/balance — баланс (доходы - расходы)",
+        "/balance — баланс (доходы - расходы)\n\n"
+        "<b>Dashboard:</b>\n"
+        "/dashboard — интерактивный дашборд",
         parse_mode="HTML",
     )
+
+
+@router.message(Command("dashboard"))
+async def cmd_dashboard(message: Message):
+    if not WEBAPP_URL:
+        await message.answer(
+            "Dashboard ещё не настроен.\n"
+            "Установите WEBAPP_URL в переменных окружения."
+        )
+        return
+
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="Открыть Dashboard",
+            web_app=WebAppInfo(url=WEBAPP_URL),
+        )],
+    ])
+    await message.answer("Нажмите кнопку, чтобы открыть интерактивный дашборд:", reply_markup=keyboard)
 
 
 @router.message(Command("history"))
@@ -931,7 +954,12 @@ async def main():
     else:
         logging.warning("AI-парсер НЕДОСТУПЕН — умная категоризация не работает")
 
-    await bot.set_my_commands([
+    # Запуск web-сервера для Mini App
+    from web_server import start_web_server
+    port = int(os.getenv("PORT", "8080"))
+    web_runner = await start_web_server(BOT_TOKEN, port)
+
+    commands = [
         BotCommand(command="start", description="Начать работу"),
         BotCommand(command="help", description="Помощь и команды"),
         BotCommand(command="history", description="История операций"),
@@ -947,13 +975,20 @@ async def main():
         BotCommand(command="categories", description="Категории"),
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
-    ])
+    ]
+    if WEBAPP_URL:
+        commands.insert(2, BotCommand(command="dashboard", description="Открыть дашборд"))
+    await bot.set_my_commands(commands)
 
     dp = Dispatcher()
     dp.include_router(router)
     logging.basicConfig(level=logging.INFO)
     logging.info("Бот запущен!")
-    await dp.start_polling(bot)
+
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await web_runner.cleanup()
 
 
 if __name__ == "__main__":
