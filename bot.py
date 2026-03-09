@@ -34,6 +34,11 @@ from database import (
     init_db, add_transaction, get_all_transactions, delete_transaction,
     update_transaction, get_transactions_by_period,
     set_budget, get_budgets, delete_budget,
+    add_goal, get_goals, add_to_goal, delete_goal,
+    add_subscription, get_subscriptions, delete_subscription,
+    get_daily_totals,
+    create_challenge, get_active_challenges, get_completed_challenges,
+    update_challenge_status, add_achievement, get_total_points,
 )
 from parser import parse_expense, parse_multiple_expenses, CATEGORY_KEYWORDS
 from ai_parser import is_ai_available, ai_parse_expenses, last_ai_error
@@ -102,7 +107,20 @@ async def cmd_help(message: Message):
         "<b>Доходы:</b>\n"
         "/income 50000 Зарплата — записать доход\n"
         "/balance — баланс (доходы - расходы)\n\n"
-        "<b>Dashboard:</b>\n"
+        "<b>Цели:</b>\n"
+        "/goal Отпуск 100000 — создать цель\n"
+        "/goals — мои цели\n"
+        "/goal_add Отпуск 15000 — пополнить\n"
+        "/goal_del Отпуск — удалить\n\n"
+        "<b>Подписки:</b>\n"
+        "/sub Netflix 490 — добавить\n"
+        "/subs — мои подписки\n"
+        "/sub_del Netflix — удалить\n\n"
+        "<b>Ещё:</b>\n"
+        "/calendar — календарь расходов\n"
+        "/challenge — создать челлендж\n"
+        "/challenges — мои челленджи\n"
+        "/convert 100 USD — конвертер валют\n"
         "/dashboard — интерактивный дашборд",
         parse_mode="HTML",
     )
@@ -124,6 +142,343 @@ async def cmd_dashboard(message: Message):
         )],
     ])
     await message.answer("Нажмите кнопку, чтобы открыть интерактивный дашборд:", reply_markup=keyboard)
+
+
+# ─── Цели ────────────────────────────────────────────────
+
+
+@router.message(Command("goal"))
+async def cmd_goal(message: Message):
+    """Создать цель: /goal Отпуск 100000 [2026-06-01]"""
+    parts = message.text.split(maxsplit=3)
+    if len(parts) < 3:
+        await message.answer("Формат: /goal Название Сумма [Дедлайн]\nПример: /goal Отпуск 100000 2026-06-01")
+        return
+    name = parts[1]
+    try:
+        target = float(parts[2])
+    except ValueError:
+        await message.answer("Сумма должна быть числом.")
+        return
+    deadline = parts[3] if len(parts) > 3 else None
+    try:
+        add_goal(message.from_user.id, name, target, deadline)
+        msg = f"Цель создана: <b>{name}</b> — {_fmt(target)} руб."
+        if deadline:
+            msg += f"\nДедлайн: {deadline}"
+        await message.answer(msg, parse_mode="HTML")
+    except Exception:
+        await message.answer(f"Цель «{name}» уже существует. Удалите старую: /goal_del {name}")
+
+
+@router.message(Command("goals"))
+async def cmd_goals(message: Message):
+    """Показать все цели."""
+    goals = get_goals(message.from_user.id)
+    if not goals:
+        await message.answer("Нет целей. Создайте: /goal Название Сумма")
+        return
+    lines = ["<b>Мои цели:</b>\n"]
+    for g in goals:
+        pct = (g["saved_amount"] / g["target_amount"] * 100) if g["target_amount"] > 0 else 0
+        filled = int(pct / 10)
+        bar = "█" * filled + "░" * (10 - filled)
+        lines.append(
+            f"<b>{g['name']}</b>\n"
+            f"  [{bar}] {pct:.0f}%\n"
+            f"  {_fmt(g['saved_amount'])} / {_fmt(g['target_amount'])} руб."
+        )
+        if g.get("deadline"):
+            lines.append(f"  Дедлайн: {g['deadline']}")
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+@router.message(Command("goal_add"))
+async def cmd_goal_add(message: Message):
+    """Пополнить цель: /goal_add Отпуск 15000"""
+    parts = message.text.split(maxsplit=2)
+    if len(parts) < 3:
+        await message.answer("Формат: /goal_add Название Сумма")
+        return
+    name = parts[1]
+    try:
+        amount = float(parts[2])
+    except ValueError:
+        await message.answer("Сумма должна быть числом.")
+        return
+    if add_to_goal(message.from_user.id, name, amount):
+        await message.answer(f"Цель «{name}» пополнена на {_fmt(amount)} руб.!")
+    else:
+        await message.answer(f"Цель «{name}» не найдена.")
+
+
+@router.message(Command("goal_del"))
+async def cmd_goal_del(message: Message):
+    """Удалить цель: /goal_del Отпуск"""
+    parts = message.text.split(maxsplit=1)
+    if len(parts) < 2:
+        await message.answer("Формат: /goal_del Название")
+        return
+    if delete_goal(message.from_user.id, parts[1]):
+        await message.answer(f"Цель «{parts[1]}» удалена.")
+    else:
+        await message.answer(f"Цель «{parts[1]}» не найдена.")
+
+
+# ─── Подписки ────────────────────────────────────────────
+
+
+FREQ_ALIASES = {
+    "monthly": "monthly", "мес": "monthly", "ежемесячно": "monthly",
+    "yearly": "yearly", "год": "yearly", "ежегодно": "yearly",
+    "weekly": "weekly", "нед": "weekly", "еженедельно": "weekly",
+}
+FREQ_LABELS = {"monthly": "мес.", "yearly": "год", "weekly": "нед."}
+
+
+@router.message(Command("sub"))
+async def cmd_sub(message: Message):
+    """Добавить подписку: /sub Netflix 490 [monthly]"""
+    parts = message.text.split(maxsplit=3)
+    if len(parts) < 3:
+        await message.answer("Формат: /sub Название Сумма [мес/год/нед]\nПример: /sub Netflix 490")
+        return
+    name = parts[1]
+    try:
+        amount = float(parts[2])
+    except ValueError:
+        await message.answer("Сумма должна быть числом.")
+        return
+    freq_raw = parts[3].lower() if len(parts) > 3 else "monthly"
+    freq = FREQ_ALIASES.get(freq_raw, "monthly")
+    add_subscription(message.from_user.id, name, amount, freq)
+    await message.answer(
+        f"Подписка добавлена: <b>{name}</b> — {_fmt(amount)} руб./{FREQ_LABELS[freq]}",
+        parse_mode="HTML",
+    )
+
+
+@router.message(Command("subs"))
+async def cmd_subs(message: Message):
+    """Показать все подписки."""
+    subs = get_subscriptions(message.from_user.id)
+    if not subs:
+        await message.answer("Нет подписок. Добавьте: /sub Netflix 490")
+        return
+    total = 0
+    lines = ["<b>Мои подписки:</b>\n"]
+    for s in subs:
+        freq = s["frequency"]
+        monthly = s["amount"]
+        if freq == "yearly":
+            monthly = s["amount"] / 12
+        elif freq == "weekly":
+            monthly = s["amount"] * 4.33
+        total += monthly
+        np = s["next_payment"]
+        lines.append(f"  <b>{s['name']}</b> — {_fmt(s['amount'])} руб./{FREQ_LABELS.get(freq, freq)}"
+                      f"  (след: {np})")
+    lines.append(f"\n<b>Итого в месяц: {_fmt(total)} руб.</b>")
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+@router.message(Command("sub_del"))
+async def cmd_sub_del(message: Message):
+    """Удалить подписку: /sub_del Netflix"""
+    parts = message.text.split(maxsplit=1)
+    if len(parts) < 2:
+        await message.answer("Формат: /sub_del Название")
+        return
+    if delete_subscription(message.from_user.id, parts[1]):
+        await message.answer(f"Подписка «{parts[1]}» удалена.")
+    else:
+        await message.answer(f"Подписка «{parts[1]}» не найдена.")
+
+
+# ─── Календарь ────────────────────────────────────────────
+
+
+@router.message(Command("calendar"))
+async def cmd_calendar(message: Message):
+    """Эмодзи-календарь расходов за месяц."""
+    import calendar as cal_mod
+    user_id = message.from_user.id
+    now = datetime.now()
+    start = now.replace(day=1).strftime("%Y-%m-%d")
+    end = now.strftime("%Y-%m-%d")
+    txns = get_transactions_by_period(start, end, user_id)
+
+    daily = {}
+    for t in txns:
+        if t["amount"] > 0:
+            day = int(str(t["created_at"])[8:10])
+            daily[day] = daily.get(day, 0) + t["amount"]
+
+    if not daily:
+        await message.answer("Нет данных за этот месяц.")
+        return
+
+    max_val = max(daily.values())
+    month_cal = cal_mod.monthcalendar(now.year, now.month)
+    months_ru = ["", "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+                 "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"]
+    lines = [f"<b>Календарь — {months_ru[now.month]} {now.year}</b>\n"]
+    lines.append("<code>Пн Вт Ср Чт Пт Сб Вс</code>")
+    for week in month_cal:
+        row = ""
+        for day in week:
+            if day == 0:
+                row += "  "
+            else:
+                total = daily.get(day, 0)
+                if total == 0:
+                    row += "⬜"
+                elif total < max_val * 0.25:
+                    row += "🟩"
+                elif total < max_val * 0.5:
+                    row += "🟨"
+                elif total < max_val * 0.75:
+                    row += "🟧"
+                else:
+                    row += "🟥"
+        lines.append(row)
+
+    lines.append(f"\nМакс: {_fmt(max_val)} руб./день")
+    lines.append("🟩 мало → 🟥 много")
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+# ─── Челленджи ────────────────────────────────────────────
+
+pending_challenges: dict[int, dict] = {}
+
+
+@router.message(Command("challenge"))
+async def cmd_challenge(message: Message):
+    """Создать челлендж."""
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Лимит на день (7 дней)", callback_data="ch_type:daily_limit")],
+        [InlineKeyboardButton(text="Без категории (7 дней)", callback_data="ch_type:no_category")],
+        [InlineKeyboardButton(text="Лимит на период (7 дней)", callback_data="ch_type:total_limit")],
+    ])
+    await message.answer("Выберите тип челленджа:", reply_markup=keyboard)
+
+
+@router.callback_query(F.data.startswith("ch_type:"))
+async def cb_challenge_type(callback: CallbackQuery):
+    ch_type = callback.data.split(":")[1]
+    uid = callback.from_user.id
+    pending_challenges[uid] = {"type": ch_type}
+
+    if ch_type == "daily_limit":
+        await callback.message.answer("Введите лимит в руб./день (например: 500):")
+    elif ch_type == "no_category":
+        await callback.message.answer("Введите категорию, от которой отказываетесь (например: Еда и напитки):")
+    elif ch_type == "total_limit":
+        await callback.message.answer("Введите лимит на 7 дней в руб. (например: 5000):")
+    await callback.answer()
+
+
+@router.message(Command("challenges"))
+async def cmd_challenges(message: Message):
+    """Показать активные челленджи."""
+    uid = message.from_user.id
+    active = get_active_challenges(uid)
+    completed = get_completed_challenges(uid)
+    points = get_total_points(uid)
+
+    lines = [f"<b>Очки: {points}</b>\n"]
+
+    if active:
+        lines.append("<b>Активные:</b>")
+        for ch in active:
+            started = ch["started_at"]
+            if isinstance(started, str):
+                try:
+                    started = datetime.fromisoformat(started)
+                except (ValueError, TypeError):
+                    started = datetime.now()
+            from datetime import timedelta
+            end_date = started + timedelta(days=ch["duration_days"])
+            days_left = max(0, (end_date - datetime.now()).days)
+
+            type_label = {"daily_limit": "Лимит/день", "no_category": "Без категории", "total_limit": "Лимит/период"}.get(ch["type"], ch["type"])
+            cat = f" ({ch['category']})" if ch.get("category") else ""
+            lines.append(f"  {type_label}{cat}: {_fmt(ch['target_value'])} руб. — {days_left} дн. осталось")
+    else:
+        lines.append("Нет активных челленджей.")
+
+    if completed:
+        lines.append(f"\n<b>Выполнено: {len(completed)}</b>")
+
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
+# ─── Конвертер валют ─────────────────────────────────────
+
+_cbr_cache = {"rates": {}, "updated_at": None}
+CBR_URL = "https://www.cbr-xml-daily.ru/daily_json.js"
+
+
+async def _fetch_cbr_rates() -> dict:
+    """Курсы ЦБ с кешем на 1 час."""
+    import aiohttp as _aiohttp
+    from datetime import timedelta
+    now = datetime.now()
+    if _cbr_cache["updated_at"] and (now - _cbr_cache["updated_at"]) < timedelta(hours=1):
+        return _cbr_cache["rates"]
+    try:
+        async with _aiohttp.ClientSession() as session:
+            async with session.get(CBR_URL, timeout=_aiohttp.ClientTimeout(total=5)) as resp:
+                data = await resp.json(content_type=None)
+        rates = {}
+        for code, info in data.get("Valute", {}).items():
+            rates[code] = {
+                "name": info["Name"],
+                "value": info["Value"],
+                "nominal": info["Nominal"],
+                "rate": info["Value"] / info["Nominal"],
+            }
+        _cbr_cache["rates"] = rates
+        _cbr_cache["updated_at"] = now
+        return rates
+    except Exception:
+        return _cbr_cache["rates"]
+
+
+@router.message(Command("convert"))
+async def cmd_convert(message: Message):
+    """/convert 100 USD"""
+    parts = message.text.split(maxsplit=2)
+    if len(parts) < 3:
+        await message.answer("Формат: /convert 100 USD")
+        return
+    try:
+        amount = float(parts[1])
+    except ValueError:
+        await message.answer("Первый аргумент — число.")
+        return
+    currency = parts[2].upper()
+    rates = await _fetch_cbr_rates()
+    if not rates:
+        await message.answer("Не удалось получить курсы ЦБ. Попробуйте позже.")
+        return
+    if currency not in rates:
+        await message.answer(f"Валюта «{currency}» не найдена. Примеры: USD, EUR, CNY, GBP")
+        return
+    r = rates[currency]
+    rub = amount * r["rate"]
+    lines = [
+        f"<b>{amount:.2f} {currency} = {_fmt(rub)} руб.</b>",
+        f"Курс: 1 {currency} = {r['rate']:.4f} руб.",
+        f"({r['name']})",
+        "",
+        "<b>Популярные:</b>",
+    ]
+    for code in ["USD", "EUR", "CNY", "GBP"]:
+        if code in rates:
+            lines.append(f"  {code}: {rates[code]['rate']:.2f} руб.")
+    await message.answer("\n".join(lines), parse_mode="HTML")
 
 
 @router.message(Command("history"))
@@ -751,6 +1106,25 @@ async def handle_expense_text(message: Message):
     user_id = message.from_user.id
     text = message.text.strip()
 
+    # Обработка создания челленджа
+    if user_id in pending_challenges:
+        ch = pending_challenges.pop(user_id)
+        ch_type = ch["type"]
+        if ch_type == "no_category":
+            cat = text.strip()
+            cid = create_challenge(user_id, ch_type, 0, category=cat, duration_days=7)
+            await message.answer(f"Челлендж создан: без «{cat}» 7 дней! (#{cid})")
+        else:
+            try:
+                target = float(text.strip())
+            except ValueError:
+                await message.answer("Введите число.")
+                return
+            cid = create_challenge(user_id, ch_type, target, duration_days=7)
+            label = "руб./день" if ch_type == "daily_limit" else "руб. за 7 дней"
+            await message.answer(f"Челлендж создан: {_fmt(target)} {label}! (#{cid})")
+        return
+
     intent = _detect_query_intent(text)
     if intent:
         await _handle_intent(intent, message)
@@ -975,6 +1349,14 @@ async def main():
         BotCommand(command="categories", description="Категории"),
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
+        BotCommand(command="goal", description="Создать цель"),
+        BotCommand(command="goals", description="Мои цели"),
+        BotCommand(command="sub", description="Добавить подписку"),
+        BotCommand(command="subs", description="Мои подписки"),
+        BotCommand(command="calendar", description="Календарь расходов"),
+        BotCommand(command="challenge", description="Создать челлендж"),
+        BotCommand(command="challenges", description="Мои челленджи"),
+        BotCommand(command="convert", description="Конвертер валют"),
     ]
     if WEBAPP_URL:
         commands.insert(2, BotCommand(command="dashboard", description="Открыть дашборд"))

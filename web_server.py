@@ -4,9 +4,10 @@ import asyncio
 import json
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timedelta, date
 from pathlib import Path
 
+import aiohttp as client_aiohttp
 from aiohttp import web
 
 from web_auth import validate_init_data
@@ -14,6 +15,14 @@ from database import (
     get_all_transactions,
     get_transactions_by_period,
     get_budgets,
+    get_goals,
+    get_subscriptions,
+    get_daily_totals,
+    get_transactions_for_date,
+    get_active_challenges,
+    get_completed_challenges,
+    get_achievements,
+    get_total_points,
 )
 from analytics import (
     get_summary_this_month,
@@ -26,10 +35,13 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 
 def _json_serial(obj):
-    """Сериализация datetime для JSON."""
-    if isinstance(obj, datetime):
+    """Сериализация datetime/date для JSON."""
+    if isinstance(obj, (datetime, date)):
         return obj.isoformat()
     raise TypeError(f"Type {type(obj)} not serializable")
+
+
+CBR_URL = "https://www.cbr-xml-daily.ru/daily_json.js"
 
 
 def _json_response(data, status=200):
@@ -161,6 +173,237 @@ async def handle_balance(request):
     })
 
 
+# ─── Goals ──────────────────────────────────────────────
+
+
+async def handle_goals(request):
+    uid = request["user_id"]
+    goals = await asyncio.to_thread(get_goals, uid)
+    result = []
+    now = datetime.now()
+    for g in goals:
+        target = g["target_amount"]
+        saved = g["saved_amount"]
+        pct = (saved / target * 100) if target > 0 else 0
+        remaining = max(0, target - saved)
+
+        # Прогноз
+        created = g.get("created_at")
+        forecast = None
+        if saved > 0 and created:
+            if isinstance(created, str):
+                try:
+                    created = datetime.fromisoformat(created)
+                except (ValueError, TypeError):
+                    created = None
+            if created:
+                days_elapsed = max(1, (now - created).days)
+                rate = saved / days_elapsed
+                if rate > 0:
+                    days_left = remaining / rate
+                    forecast = (now + timedelta(days=days_left)).strftime("%Y-%m-%d")
+
+        result.append({
+            "id": g["id"], "name": g["name"],
+            "target_amount": target, "saved_amount": saved,
+            "percent": round(pct, 1), "remaining": remaining,
+            "deadline": str(g["deadline"]) if g.get("deadline") else None,
+            "forecast": forecast,
+        })
+    return _json_response(result)
+
+
+# ─── Subscriptions ─────────────────────────────────────────
+
+
+async def handle_subscriptions(request):
+    uid = request["user_id"]
+    subs = await asyncio.to_thread(get_subscriptions, uid)
+    now = datetime.now().date()
+    result = []
+    total_monthly = 0
+    for s in subs:
+        freq = s["frequency"]
+        amt = s["amount"]
+        monthly = amt
+        if freq == "yearly":
+            monthly = amt / 12
+        elif freq == "weekly":
+            monthly = amt * 4.33
+
+        np = s["next_payment"]
+        if isinstance(np, str):
+            try:
+                np = datetime.strptime(np, "%Y-%m-%d").date()
+            except (ValueError, TypeError):
+                np = now
+        days_until = (np - now).days
+
+        total_monthly += monthly
+        result.append({
+            "id": s["id"], "name": s["name"],
+            "amount": amt, "frequency": freq,
+            "monthly_cost": round(monthly, 0),
+            "next_payment": str(np),
+            "days_until": days_until,
+        })
+
+    return _json_response({
+        "subscriptions": result,
+        "total_monthly": round(total_monthly, 0),
+    })
+
+
+# ─── Calendar ──────────────────────────────────────────────
+
+
+async def handle_calendar(request):
+    uid = request["user_id"]
+    daily = await asyncio.to_thread(get_daily_totals, uid, 365)
+    return _json_response(daily)
+
+
+async def handle_calendar_day(request):
+    uid = request["user_id"]
+    date_str = request.query.get("date", "")
+    if not date_str:
+        return _json_response({"error": "date required"}, 400)
+    txns = await asyncio.to_thread(get_transactions_for_date, uid, date_str)
+    return _json_response(txns)
+
+
+# ─── Challenges ────────────────────────────────────────────
+
+
+async def handle_challenges(request):
+    uid = request["user_id"]
+    active = await asyncio.to_thread(get_active_challenges, uid)
+    completed = await asyncio.to_thread(get_completed_challenges, uid)
+    achievements = await asyncio.to_thread(get_achievements, uid)
+    total_points = await asyncio.to_thread(get_total_points, uid)
+
+    active_result = []
+    now = datetime.now()
+    for ch in active:
+        started = ch["started_at"]
+        if isinstance(started, str):
+            try:
+                started = datetime.fromisoformat(started)
+            except (ValueError, TypeError):
+                started = now
+        end_date = started + timedelta(days=ch["duration_days"])
+        days_left = max(0, (end_date - now).days)
+
+        start_str = started.strftime("%Y-%m-%d")
+        end_str = min(now, end_date).strftime("%Y-%m-%d")
+        txns = await asyncio.to_thread(get_transactions_by_period, start_str, end_str, uid)
+        expenses = [t for t in txns if t["amount"] > 0]
+
+        ch_type = ch["type"]
+        target = ch["target_value"]
+        progress_pct = 0
+        detail = ""
+
+        if ch_type == "daily_limit":
+            from collections import defaultdict
+            daily = defaultdict(float)
+            for t in expenses:
+                day = str(t["created_at"])[:10]
+                daily[day] += t["amount"]
+            max_daily = max(daily.values()) if daily else 0
+            progress_pct = min(100, (1 - max_daily / target) * 100) if target > 0 else 100
+            detail = f"Макс./день: {max_daily:.0f}/{target:.0f} руб."
+
+        elif ch_type == "no_category":
+            cat = ch.get("category", "")
+            cat_count = sum(1 for t in expenses if t.get("category") == cat)
+            progress_pct = 100 if cat_count == 0 else 0
+            detail = f"Трат в «{cat}»: {cat_count}"
+
+        elif ch_type == "total_limit":
+            total = sum(t["amount"] for t in expenses)
+            progress_pct = min(100, (1 - total / target) * 100) if target > 0 else 100
+            detail = f"Потрачено: {total:.0f}/{target:.0f} руб."
+
+        active_result.append({
+            **ch, "days_left": days_left,
+            "progress_pct": round(max(0, progress_pct), 1),
+            "detail": detail,
+        })
+
+    return _json_response({
+        "active": active_result,
+        "completed": [dict(c) for c in completed],
+        "achievements": [dict(a) for a in achievements],
+        "total_points": total_points,
+    })
+
+
+# ─── Currency ──────────────────────────────────────────────
+
+
+async def _get_rates(app):
+    """Получить курсы ЦБ с кешированием на 1 час."""
+    cache = app.get("cbr_cache", {})
+    now = datetime.now()
+    if cache.get("updated_at") and (now - cache["updated_at"]).total_seconds() < 3600:
+        return cache["rates"]
+
+    try:
+        async with client_aiohttp.ClientSession() as session:
+            async with session.get(CBR_URL, timeout=client_aiohttp.ClientTimeout(total=5)) as resp:
+                data = await resp.json(content_type=None)
+
+        rates = {}
+        for code, info in data.get("Valute", {}).items():
+            rates[code] = {
+                "name": info["Name"],
+                "value": info["Value"],
+                "nominal": info["Nominal"],
+                "rate": round(info["Value"] / info["Nominal"], 4),
+            }
+        app["cbr_cache"] = {"rates": rates, "updated_at": now}
+        return rates
+    except Exception as e:
+        logging.warning(f"CBR API error: {e}")
+        return cache.get("rates", {})
+
+
+async def handle_rates(request):
+    rates = await _get_rates(request.app)
+    popular = {c: rates[c] for c in ["USD", "EUR", "CNY", "GBP"] if c in rates}
+    return _json_response({"popular": popular, "all": rates})
+
+
+async def handle_convert(request):
+    rates = await _get_rates(request.app)
+    try:
+        amount = float(request.query.get("amount", 0))
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid amount"}, 400)
+
+    from_cur = request.query.get("from", "USD").upper()
+    to_cur = request.query.get("to", "RUB").upper()
+
+    if from_cur == "RUB":
+        if to_cur not in rates:
+            return _json_response({"error": f"Unknown: {to_cur}"}, 400)
+        result = amount / rates[to_cur]["rate"]
+    elif to_cur == "RUB":
+        if from_cur not in rates:
+            return _json_response({"error": f"Unknown: {from_cur}"}, 400)
+        result = amount * rates[from_cur]["rate"]
+    else:
+        if from_cur not in rates or to_cur not in rates:
+            return _json_response({"error": "Unknown currency"}, 400)
+        result = amount * rates[from_cur]["rate"] / rates[to_cur]["rate"]
+
+    return _json_response({
+        "amount": amount, "from": from_cur, "to": to_cur,
+        "result": round(result, 2),
+    })
+
+
 # ─── App factory ──────────────────────────────────────────
 
 
@@ -178,6 +421,13 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_get("/api/compare", handle_compare)
     app.router.add_get("/api/top", handle_top)
     app.router.add_get("/api/balance", handle_balance)
+    app.router.add_get("/api/goals", handle_goals)
+    app.router.add_get("/api/subscriptions", handle_subscriptions)
+    app.router.add_get("/api/calendar", handle_calendar)
+    app.router.add_get("/api/calendar/day", handle_calendar_day)
+    app.router.add_get("/api/challenges", handle_challenges)
+    app.router.add_get("/api/rates", handle_rates)
+    app.router.add_get("/api/convert", handle_convert)
 
     return app
 

@@ -102,6 +102,116 @@ def init_db():
             )
         """)
 
+    # Таблица целей
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS goals (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                name TEXT NOT NULL,
+                target_amount DOUBLE PRECISION NOT NULL,
+                saved_amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+                deadline DATE,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                UNIQUE(user_id, name)
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                target_amount REAL NOT NULL,
+                saved_amount REAL NOT NULL DEFAULT 0,
+                deadline TEXT,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(user_id, name)
+            )
+        """)
+
+    # Таблица подписок
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS subscriptions (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                name TEXT NOT NULL,
+                amount DOUBLE PRECISION NOT NULL,
+                frequency TEXT NOT NULL DEFAULT 'monthly',
+                next_payment DATE NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                UNIQUE(user_id, name)
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS subscriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                amount REAL NOT NULL,
+                frequency TEXT NOT NULL DEFAULT 'monthly',
+                next_payment TEXT NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(user_id, name)
+            )
+        """)
+
+    # Таблица челленджей
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS challenges (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                type TEXT NOT NULL,
+                target_value DOUBLE PRECISION NOT NULL,
+                category TEXT,
+                duration_days INTEGER NOT NULL DEFAULT 7,
+                started_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                completed_at TIMESTAMP,
+                status TEXT NOT NULL DEFAULT 'active'
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS challenges (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                type TEXT NOT NULL,
+                target_value REAL NOT NULL,
+                category TEXT,
+                duration_days INTEGER NOT NULL DEFAULT 7,
+                started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                completed_at DATETIME,
+                status TEXT NOT NULL DEFAULT 'active'
+            )
+        """)
+
+    # Таблица достижений
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS achievements (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                challenge_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                earned_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                points INTEGER NOT NULL DEFAULT 10
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS achievements (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                challenge_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                earned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                points INTEGER NOT NULL DEFAULT 10
+            )
+        """)
+
     conn.commit()
     cur.close()
     conn.close()
@@ -289,3 +399,331 @@ def delete_budget(user_id: int, category: str) -> bool:
     cur.close()
     conn.close()
     return deleted
+
+
+# ─── Цели ────────────────────────────────────────────────────
+
+
+def add_goal(user_id: int, name: str, target_amount: float, deadline: str = None) -> int:
+    """Создать цель накопления. Возвращает id."""
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO goals (user_id, name, target_amount, deadline) VALUES ({_ph(4)}) RETURNING id",
+            (user_id, name, target_amount, deadline),
+        )
+        gid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO goals (user_id, name, target_amount, deadline) VALUES ({_ph(4)})",
+            (user_id, name, target_amount, deadline),
+        )
+        gid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return gid
+
+
+def get_goals(user_id: int) -> list[dict]:
+    """Получить все цели пользователя."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM goals WHERE user_id = {_ph()} ORDER BY created_at",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_to_goal(user_id: int, name: str, amount: float) -> bool:
+    """Пополнить цель. Возвращает True если цель найдена."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"UPDATE goals SET saved_amount = saved_amount + {_ph()} WHERE user_id = {_ph()} AND name = {_ph()}",
+        (amount, user_id, name),
+    )
+    updated = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return updated
+
+
+def delete_goal(user_id: int, name: str) -> bool:
+    """Удалить цель."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM goals WHERE user_id = {_ph()} AND name = {_ph()}",
+        (user_id, name),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
+
+
+# ─── Подписки ────────────────────────────────────────────────
+
+
+def add_subscription(user_id: int, name: str, amount: float, frequency: str = "monthly", next_payment: str = None) -> int:
+    """Добавить подписку. Возвращает id."""
+    if not next_payment:
+        from datetime import timedelta
+        days = {"monthly": 30, "yearly": 365, "weekly": 7}.get(frequency, 30)
+        next_payment = (datetime.now() + timedelta(days=days)).strftime("%Y-%m-%d")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO subscriptions (user_id, name, amount, frequency, next_payment) VALUES ({_ph(5)}) "
+            f"ON CONFLICT (user_id, name) DO UPDATE SET amount = {_ph()}, frequency = {_ph()}, next_payment = {_ph()} "
+            f"RETURNING id",
+            (user_id, name, amount, frequency, next_payment, amount, frequency, next_payment),
+        )
+        sid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT OR REPLACE INTO subscriptions (user_id, name, amount, frequency, next_payment) VALUES ({_ph(5)})",
+            (user_id, name, amount, frequency, next_payment),
+        )
+        sid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return sid
+
+
+def get_subscriptions(user_id: int) -> list[dict]:
+    """Получить все подписки пользователя."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM subscriptions WHERE user_id = {_ph()} ORDER BY next_payment",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def delete_subscription(user_id: int, name: str) -> bool:
+    """Удалить подписку."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM subscriptions WHERE user_id = {_ph()} AND name = {_ph()}",
+        (user_id, name),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
+
+
+# ─── Календарь ────────────────────────────────────────────────
+
+
+def get_daily_totals(user_id: int, days: int = 365) -> list[dict]:
+    """Суммы расходов по дням за последние N дней."""
+    from datetime import timedelta
+    start = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(
+            f"SELECT created_at::date AS date, SUM(amount) AS total "
+            f"FROM transactions WHERE user_id = {_ph()} AND amount > 0 AND created_at::date >= {_ph()} "
+            f"GROUP BY created_at::date ORDER BY date",
+            (user_id, start),
+        )
+    else:
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT date(created_at) AS date, SUM(amount) AS total "
+            f"FROM transactions WHERE user_id = {_ph()} AND amount > 0 AND date(created_at) >= {_ph()} "
+            f"GROUP BY date(created_at) ORDER BY date",
+            (user_id, start),
+        )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    result = []
+    for r in rows:
+        d = dict(r)
+        d["date"] = str(d["date"])
+        result.append(d)
+    return result
+
+
+def get_transactions_for_date(user_id: int, date_str: str) -> list[dict]:
+    """Транзакции за конкретную дату."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(
+            f"SELECT * FROM transactions WHERE user_id = {_ph()} AND created_at::date = {_ph()} ORDER BY created_at",
+            (user_id, date_str),
+        )
+    else:
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT * FROM transactions WHERE user_id = {_ph()} AND date(created_at) = {_ph()} ORDER BY created_at",
+            (user_id, date_str),
+        )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+# ─── Челленджи ────────────────────────────────────────────────
+
+
+def create_challenge(user_id: int, challenge_type: str, target_value: float,
+                     category: str = None, duration_days: int = 7) -> int:
+    """Создать челлендж. Возвращает id."""
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO challenges (user_id, type, target_value, category, duration_days) "
+            f"VALUES ({_ph(5)}) RETURNING id",
+            (user_id, challenge_type, target_value, category, duration_days),
+        )
+        cid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO challenges (user_id, type, target_value, category, duration_days) "
+            f"VALUES ({_ph(5)})",
+            (user_id, challenge_type, target_value, category, duration_days),
+        )
+        cid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return cid
+
+
+def get_active_challenges(user_id: int) -> list[dict]:
+    """Активные челленджи пользователя."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM challenges WHERE user_id = {_ph()} AND status = 'active' ORDER BY started_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_completed_challenges(user_id: int) -> list[dict]:
+    """Выполненные челленджи."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM challenges WHERE user_id = {_ph()} AND status = 'completed' ORDER BY completed_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def update_challenge_status(challenge_id: int, status: str) -> bool:
+    """Обновить статус челленджа."""
+    conn = get_connection()
+    cur = conn.cursor()
+    if status == "completed":
+        cur.execute(
+            f"UPDATE challenges SET status = {_ph()}, completed_at = {_ph()} WHERE id = {_ph()}",
+            (status, datetime.now().isoformat(), challenge_id),
+        )
+    else:
+        cur.execute(
+            f"UPDATE challenges SET status = {_ph()} WHERE id = {_ph()}",
+            (status, challenge_id),
+        )
+    updated = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return updated
+
+
+def add_achievement(user_id: int, challenge_id: int, name: str, points: int = 10) -> int:
+    """Добавить достижение."""
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO achievements (user_id, challenge_id, name, points) VALUES ({_ph(4)}) RETURNING id",
+            (user_id, challenge_id, name, points),
+        )
+        aid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO achievements (user_id, challenge_id, name, points) VALUES ({_ph(4)})",
+            (user_id, challenge_id, name, points),
+        )
+        aid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return aid
+
+
+def get_achievements(user_id: int) -> list[dict]:
+    """Получить все достижения."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM achievements WHERE user_id = {_ph()} ORDER BY earned_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def get_total_points(user_id: int) -> int:
+    """Сумма очков достижений."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"SELECT COALESCE(SUM(points), 0) FROM achievements WHERE user_id = {_ph()}",
+        (user_id,),
+    )
+    total = cur.fetchone()[0]
+    cur.close()
+    conn.close()
+    return total
