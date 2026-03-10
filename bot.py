@@ -1344,6 +1344,68 @@ def _format_summary(title: str, summary: dict) -> str:
     return "\n".join(lines)
 
 
+# ─── Уведомления (фоновая задача) ─────────────────────────
+
+
+async def check_notifications():
+    """Проверять подписки и бюджеты, отправлять уведомления раз в день."""
+    while True:
+        try:
+            await asyncio.sleep(3600)  # каждый час
+            now = datetime.now()
+            if now.hour != 10:  # отправляем только в 10:00
+                continue
+
+            from database import get_connection
+            conn = get_connection()
+            cur = conn.cursor()
+
+            # Все пользователи с подписками
+            cur.execute("SELECT DISTINCT user_id FROM subscriptions")
+            users = [r[0] for r in cur.fetchall()]
+
+            for uid in users:
+                alerts = []
+
+                # Подписки — скоро оплата
+                subs = get_subscriptions(uid)
+                for s in subs.get("subscriptions", subs) if isinstance(subs, dict) else subs:
+                    sub = s if isinstance(s, dict) else s
+                    days = sub.get("days_until", 999)
+                    if days is not None and 0 <= days <= 2:
+                        alerts.append(
+                            f"🔔 Подписка <b>{sub['name']}</b> — оплата "
+                            f"{'сегодня!' if days == 0 else f'через {days} дн.'} "
+                            f"({sub['amount']} руб.)"
+                        )
+
+                # Бюджеты — превышение
+                budgets = get_budgets(uid)
+                for b in budgets:
+                    if b["percent"] >= 100:
+                        alerts.append(
+                            f"🚨 Бюджет <b>{b['category']}</b> превышен! "
+                            f"{round(b['spent'])} / {round(b['monthly_limit'])} руб."
+                        )
+                    elif b["percent"] >= 85:
+                        alerts.append(
+                            f"⚠️ Бюджет <b>{b['category']}</b> — {b['percent']:.0f}% "
+                            f"({round(b['spent'])} / {round(b['monthly_limit'])} руб.)"
+                        )
+
+                if alerts and uid:
+                    try:
+                        text = "📋 <b>Ежедневный отчёт:</b>\n\n" + "\n".join(alerts)
+                        await bot.send_message(uid, text, parse_mode="HTML")
+                    except Exception:
+                        pass
+
+            conn.close()
+        except Exception as e:
+            logging.error(f"Notification check error: {e}")
+            await asyncio.sleep(60)
+
+
 # ─── Запуск ──────────────────────────────────────────────────
 
 
@@ -1378,9 +1440,13 @@ async def main():
     logging.basicConfig(level=logging.INFO)
     logging.info("Бот запущен!")
 
+    # Фоновые уведомления
+    notif_task = asyncio.create_task(check_notifications())
+
     try:
         await dp.start_polling(bot)
     finally:
+        notif_task.cancel()
         await web_runner.cleanup()
 
 

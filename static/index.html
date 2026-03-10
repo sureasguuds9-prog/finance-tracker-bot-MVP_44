@@ -225,6 +225,23 @@
         .type-btn { flex: 1; padding: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); border-radius: 8px; background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; font-weight: 500; text-align: center; cursor: pointer; transition: all 0.2s; }
         .type-btn.active { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); border-color: transparent; }
 
+        /* Action buttons (delete, topup, repeat) */
+        .act-btn { padding: 5px 10px; border: none; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; transition: opacity 0.2s; }
+        .act-btn:active { opacity: 0.7; }
+        .act-btn-del { background: #ff3b30; color: #fff; }
+        .act-btn-green { background: #34c759; color: #fff; }
+        .act-btn-blue { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+        .inline-input { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; width: 90px; }
+        .topup-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+        /* Filter bar */
+        .filter-bar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+        .filter-chip { padding: 6px 12px; border-radius: 16px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; cursor: pointer; transition: all 0.2s; }
+        .filter-chip.active { background: var(--tg-theme-button-color, #2481cc); color: #fff; border-color: transparent; }
+        /* Tips */
+        .tip-item { padding: 10px 14px; margin-bottom: 8px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); font-size: 14px; line-height: 1.4; }
+        /* Trend chart */
+        .trend-chart-container { position: relative; height: 200px; margin: 12px 0; }
+
         .loading { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
         .spinner { width: 32px; height: 32px; border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0); border-top-color: var(--tg-theme-link-color, #2481cc); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -293,6 +310,18 @@
             <div class="card-title">Сравнение с прошлым месяцем</div>
             <div id="compare-content"></div>
         </div>
+        <div class="card">
+            <div class="card-title">Тренд расходов (30 дней)</div>
+            <div class="trend-chart-container"><canvas id="trendChart"></canvas></div>
+        </div>
+        <div class="card" id="forecast-card" style="display:none">
+            <div class="card-title">Прогноз на месяц</div>
+            <div id="forecast-content"></div>
+        </div>
+        <div class="card" id="tips-card" style="display:none">
+            <div class="card-title">Рекомендации</div>
+            <div id="tips-content"></div>
+        </div>
     </div>
 </div>
 
@@ -331,6 +360,7 @@
         <button class="form-btn" id="exp-btn" onclick="addExpense()">Добавить</button>
         <div id="exp-msg"></div>
     </div>
+    <div class="filter-bar" id="tx-filters"></div>
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
     <button class="export-btn" id="csv-btn" onclick="downloadCSV()">📥 Скачать CSV</button>
@@ -621,24 +651,60 @@ async function loadAnalytics(period) {
 
         document.getElementById("an-loading").style.display = "none";
         document.getElementById("an-content").style.display = "block";
+        loadTrends();
+        loadForecast();
+        loadRecommendations();
     } catch (e) {
         document.getElementById("an-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
     }
 }
 
 // ─── Transactions ────────────────────────────────────────
+let allTxns = [];
+let txFilter = "all";
+
+function renderTxFilters() {
+    const cats = new Set(allTxns.map(t => t.category));
+    let h = '<button class="filter-chip active" onclick="filterTx(\'all\', this)">Все</button>';
+    cats.forEach(c => { h += `<button class="filter-chip" onclick="filterTx('${escHtml(c)}', this)">${escHtml(c)}</button>`; });
+    document.getElementById("tx-filters").innerHTML = h;
+}
+
+function filterTx(cat, el) {
+    txFilter = cat;
+    document.querySelectorAll("#tx-filters .filter-chip").forEach(b => b.classList.remove("active"));
+    if (el) el.classList.add("active");
+    renderTxList();
+}
+
+function renderTxList() {
+    const filtered = txFilter === "all" ? allTxns : allTxns.filter(t => t.category === txFilter);
+    if (!filtered.length) { document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; return; }
+    document.getElementById("tx-list").innerHTML = filtered.map(t => {
+        const date = new Date(t.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+        const isIncome = t.amount < 0;
+        const amt = isIncome ? ("+" + fmt(Math.abs(t.amount))) : fmt(t.amount);
+        const desc = escHtml(t.raw_description.substring(0, 50));
+        const cat = escHtml(t.category);
+        return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta"><span class="tx-tag">${cat}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, '${cat.replace(/'/g,"\\'")}')">↻</button></div></div>`;
+    }).join("");
+}
+
 async function loadTransactions() {
     try {
-        const txns = await api("/api/transactions"); loaded.tx = true;
-        if (!txns.length) { document.getElementById("tx-loading").style.display = "none"; document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; return; }
+        allTxns = await api("/api/transactions"); loaded.tx = true;
         document.getElementById("tx-loading").style.display = "none";
-        document.getElementById("tx-list").innerHTML = txns.map(t => {
-            const date = new Date(t.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
-            const isIncome = t.amount < 0;
-            const amt = isIncome ? ("+" + fmt(Math.abs(t.amount))) : fmt(t.amount);
-            return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${escHtml(t.raw_description.substring(0, 50))}</div><div class="tx-meta"><span class="tx-tag">${escHtml(t.category)}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div><div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div></div>`;
-        }).join("");
+        if (!allTxns.length) { document.getElementById("tx-filters").innerHTML = ""; document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; return; }
+        renderTxFilters();
+        renderTxList();
     } catch (e) { document.getElementById("tx-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
+}
+
+async function repeatTx(desc, amount, category) {
+    try {
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        loaded.tx = false; loadTransactions();
+    } catch (e) { alert("Ошибка повтора"); }
 }
 
 // ─── Budgets ─────────────────────────────────────────────
@@ -649,9 +715,18 @@ async function loadBudgets() {
         if (!budgets.length) { document.getElementById("budget-list").innerHTML = '<div class="empty">Бюджеты не установлены</div>'; return; }
         document.getElementById("budget-list").innerHTML = budgets.map(b => {
             const pct = Math.min(b.percent, 100); let color = "#34c759"; if (b.percent >= 90) color = "#ff3b30"; else if (b.percent >= 70) color = "#ff9f0a";
-            return `<div class="budget-item card"><div class="budget-header"><span>${escHtml(b.category)}</span><span>${fmt(b.spent)} / ${fmt(b.monthly_limit)} руб.</span></div><div class="budget-bar-bg"><div class="budget-bar-fill" style="width:${pct}%; background:${color}"></div></div><div class="budget-pct">${b.percent.toFixed(1)}% использовано</div></div>`;
+            const cat = escHtml(b.category);
+            return `<div class="budget-item card"><div class="budget-header"><span>${cat}</span><span>${fmt(b.spent)} / ${fmt(b.monthly_limit)} руб.</span></div><div class="budget-bar-bg"><div class="budget-bar-fill" style="width:${pct}%; background:${color}"></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="budget-pct">${b.percent.toFixed(1)}% использовано</span><button class="act-btn act-btn-del" onclick="deleteBudget('${cat.replace(/'/g,"\\'")}')">Удалить</button></div></div>`;
         }).join("");
     } catch (e) { document.getElementById("budget-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
+}
+
+async function deleteBudget(category) {
+    if (!confirm('Удалить бюджет «' + category + '»?')) return;
+    try {
+        await fetch("/api/budgets/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        loaded.budgets = false; loadBudgets();
+    } catch (e) { alert("Ошибка удаления"); }
 }
 
 // ─── Goals ───────────────────────────────────────────────
@@ -660,12 +735,32 @@ async function loadGoals() {
         const goals = await api("/api/goals"); loaded.goals = true;
         document.getElementById("goals-loading").style.display = "none";
         if (!goals.length) { document.getElementById("goals-list").innerHTML = '<div class="empty">Нет целей</div>'; return; }
-        document.getElementById("goals-list").innerHTML = goals.map(g => {
+        document.getElementById("goals-list").innerHTML = goals.map((g, i) => {
             const pct = Math.min(g.percent, 100);
+            const nm = escHtml(g.name);
             const info2 = g.deadline ? "Дедлайн: " + new Date(g.deadline).toLocaleDateString("ru-RU") : (g.forecast ? "Прогноз: " + new Date(g.forecast).toLocaleDateString("ru-RU") : "Осталось: " + fmt(g.remaining) + " руб.");
-            return `<div class="card goal-card"><div class="goal-name">${escHtml(g.name)}</div><div class="goal-info">${fmt(g.saved_amount)} / ${fmt(g.target_amount)} руб.</div><div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%"></div></div><div class="goal-footer"><span>${g.percent.toFixed(1)}%</span><span>${info2}</span></div></div>`;
+            return `<div class="card goal-card"><div class="goal-name">${nm}</div><div class="goal-info">${fmt(g.saved_amount)} / ${fmt(g.target_amount)} руб.</div><div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%"></div></div><div class="goal-footer"><span>${g.percent.toFixed(1)}%</span><span>${info2}</span></div><div class="topup-row"><input type="number" class="inline-input" id="topup-${i}" placeholder="Сумма"><button class="act-btn act-btn-green" onclick="topupGoal('${nm.replace(/'/g,"\\'")}', ${i})">Пополнить</button><button class="act-btn act-btn-del" onclick="deleteGoal('${nm.replace(/'/g,"\\'")}')">Удалить</button></div></div>`;
         }).join("");
     } catch (e) { document.getElementById("goals-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
+}
+
+async function topupGoal(name, idx) {
+    const input = document.getElementById("topup-" + idx);
+    const amount = parseFloat(input.value);
+    if (!amount || amount <= 0) { alert("Введите сумму"); return; }
+    try {
+        await fetch("/api/goals/topup", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name, amount }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        input.value = "";
+        loaded.goals = false; loadGoals();
+    } catch (e) { alert("Ошибка пополнения"); }
+}
+
+async function deleteGoal(name) {
+    if (!confirm('Удалить цель «' + name + '»?')) return;
+    try {
+        await fetch("/api/goals/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        loaded.goals = false; loadGoals();
+    } catch (e) { alert("Ошибка удаления"); }
 }
 
 // ─── Subscriptions ───────────────────────────────────────
@@ -757,6 +852,51 @@ async function doConvert() {
     const a=document.getElementById("conv-amount").value,f=document.getElementById("conv-from").value,t=document.getElementById("conv-to").value,r=document.getElementById("conv-result");
     r.innerHTML='<div class="loading"><div class="spinner"></div></div>';
     try{const d=await api(`/api/convert?amount=${a}&from=${f}&to=${t}`);r.innerHTML=`<div class="conv-result">${fmt(d.amount)} ${d.from} = ${d.result.toLocaleString("ru-RU",{minimumFractionDigits:2})} ${d.to}</div>`;}catch(e){r.innerHTML='<div class="empty">Ошибка</div>';}
+}
+
+// ─── Trend chart ─────────────────────────────────────────
+let trendChart = null;
+async function loadTrends() {
+    try {
+        const data = await api("/api/trends?days=30");
+        const ctx = document.getElementById("trendChart").getContext("2d");
+        if (trendChart) trendChart.destroy();
+        if (!data.length) return;
+        const labels = data.map(d => { const dt = new Date(d.date); return dt.toLocaleDateString("ru-RU", { day: "numeric", month: "short" }); });
+        const values = data.map(d => d.total);
+        const themeHint = getComputedStyle(document.body).getPropertyValue("--tg-theme-hint-color") || "#999";
+        trendChart = new Chart(ctx, {
+            type: "line",
+            data: { labels, datasets: [{ data: values, borderColor: "#2481cc", backgroundColor: "rgba(36,129,204,0.1)", fill: true, tension: 0.3, pointRadius: 2 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => fmt(c.raw) + " руб." } } }, scales: { x: { ticks: { color: themeHint, maxTicksLimit: 7, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: themeHint, callback: v => fmt(v), font: { size: 10 } }, grid: { color: "rgba(128,128,128,0.1)" } } } }
+        });
+    } catch (e) { console.error("Trends error:", e); }
+}
+
+// ─── Forecast ────────────────────────────────────────────
+async function loadForecast() {
+    try {
+        const d = await api("/api/forecast");
+        const card = document.getElementById("forecast-card");
+        let h = `<div style="display:flex;justify-content:space-between;margin-bottom:8px"><div><div style="font-size:13px;color:var(--tg-theme-hint-color,#999)">Потрачено (${d.days_passed} дн.)</div><div style="font-size:20px;font-weight:700">${fmt(d.total_spent)} руб.</div></div><div style="text-align:right"><div style="font-size:13px;color:var(--tg-theme-hint-color,#999)">Прогноз на месяц</div><div style="font-size:20px;font-weight:700;color:#ff9f0a">${fmt(d.forecast)} руб.</div></div></div>`;
+        h += `<div style="font-size:13px;color:var(--tg-theme-hint-color,#999);margin-bottom:8px">Средний: ${fmt(d.daily_avg)} руб./день · Осталось ${d.days_left} дн.</div>`;
+        if (d.by_category && d.by_category.length) {
+            h += d.by_category.slice(0, 5).map(c => `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px"><span>${escHtml(c.category)}</span><span>${fmt(c.spent)} → <b>${fmt(c.forecast)}</b></span></div>`).join("");
+        }
+        document.getElementById("forecast-content").innerHTML = h;
+        card.style.display = "block";
+    } catch (e) { console.error("Forecast error:", e); }
+}
+
+// ─── Recommendations ─────────────────────────────────────
+async function loadRecommendations() {
+    try {
+        const d = await api("/api/recommendations");
+        const card = document.getElementById("tips-card");
+        if (!d.tips || !d.tips.length) { card.style.display = "none"; return; }
+        document.getElementById("tips-content").innerHTML = d.tips.map(t => `<div class="tip-item">${escHtml(t)}</div>`).join("");
+        card.style.display = "block";
+    } catch (e) { console.error("Tips error:", e); }
 }
 
 // ─── Add Expense ─────────────────────────────────────────

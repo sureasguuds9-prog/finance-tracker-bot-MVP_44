@@ -14,6 +14,7 @@ from web_auth import validate_init_data
 from database import (
     get_all_transactions,
     get_transactions_by_period,
+    get_transactions_by_category,
     get_budgets,
     get_goals,
     get_subscriptions,
@@ -28,8 +29,11 @@ from database import (
     add_subscription,
     create_challenge,
     add_goal,
+    add_to_goal,
     set_budget,
     delete_subscription,
+    delete_budget,
+    delete_goal,
 )
 from analytics import (
     get_summary_this_month,
@@ -703,6 +707,167 @@ async def handle_delete_subscription(request):
     return _json_response({"ok": True})
 
 
+async def handle_delete_budget(request):
+    """Удалить бюджет: POST /api/budgets/delete {category}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    category = body.get("category", "").strip()
+    if not category:
+        return _json_response({"error": "category required"}, 400)
+    ok = await asyncio.to_thread(delete_budget, uid, category)
+    if not ok:
+        return _json_response({"error": "budget not found"}, 404)
+    return _json_response({"ok": True})
+
+
+async def handle_delete_goal(request):
+    """Удалить цель: POST /api/goals/delete {name}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    name = body.get("name", "").strip()
+    if not name:
+        return _json_response({"error": "name required"}, 400)
+    ok = await asyncio.to_thread(delete_goal, uid, name)
+    if not ok:
+        return _json_response({"error": "goal not found"}, 404)
+    return _json_response({"ok": True})
+
+
+async def handle_topup_goal(request):
+    """Пополнить цель: POST /api/goals/topup {name, amount}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    name = body.get("name", "").strip()
+    amount = body.get("amount")
+    if not name or not amount:
+        return _json_response({"error": "name and amount required"}, 400)
+    try:
+        amount = float(amount)
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid amount"}, 400)
+    ok = await asyncio.to_thread(add_to_goal, uid, name, amount)
+    if not ok:
+        return _json_response({"error": "goal not found"}, 404)
+    return _json_response({"ok": True})
+
+
+async def handle_trends(request):
+    """Тренд расходов по дням: GET /api/trends?days=30."""
+    uid = request["user_id"]
+    days = int(request.query.get("days", "30"))
+    daily = await asyncio.to_thread(get_daily_totals, uid, days)
+    return _json_response(daily)
+
+
+async def handle_forecast(request):
+    """Прогноз расходов на текущий месяц: GET /api/forecast."""
+    uid = request["user_id"]
+    today = date.today()
+    start_of_month = today.replace(day=1).isoformat()
+    end_of_today = today.isoformat()
+    txns = await asyncio.to_thread(
+        get_transactions_by_period, start_of_month, end_of_today, uid
+    )
+    total_spent = sum(t["amount"] for t in txns if t["amount"] > 0)
+    days_passed = today.day
+    days_in_month = 30
+    if today.month in (1, 3, 5, 7, 8, 10, 12):
+        days_in_month = 31
+    elif today.month == 2:
+        days_in_month = 29 if today.year % 4 == 0 else 28
+    daily_avg = total_spent / max(days_passed, 1)
+    forecast = daily_avg * days_in_month
+    days_left = days_in_month - days_passed
+
+    # Forecasts by category
+    cat_totals = {}
+    for t in txns:
+        if t["amount"] > 0:
+            cat_totals[t["category"]] = cat_totals.get(t["category"], 0) + t["amount"]
+    cat_forecast = []
+    for cat, spent in sorted(cat_totals.items(), key=lambda x: -x[1]):
+        cat_forecast.append({
+            "category": cat,
+            "spent": round(spent, 2),
+            "forecast": round(spent / max(days_passed, 1) * days_in_month, 2),
+        })
+
+    return _json_response({
+        "total_spent": round(total_spent, 2),
+        "daily_avg": round(daily_avg, 2),
+        "forecast": round(forecast, 2),
+        "days_passed": days_passed,
+        "days_left": days_left,
+        "days_in_month": days_in_month,
+        "by_category": cat_forecast,
+    })
+
+
+async def handle_recommendations(request):
+    """AI-рекомендации по расходам: GET /api/recommendations."""
+    uid = request["user_id"]
+    today = date.today()
+    start = today.replace(day=1).isoformat()
+    txns = await asyncio.to_thread(
+        get_transactions_by_period, start, today.isoformat(), uid
+    )
+    budgets = await asyncio.to_thread(get_budgets, uid)
+    total = sum(t["amount"] for t in txns if t["amount"] > 0)
+    days_passed = max(today.day, 1)
+
+    # Build category stats
+    cat_totals = {}
+    for t in txns:
+        if t["amount"] > 0:
+            cat_totals[t["category"]] = cat_totals.get(t["category"], 0) + t["amount"]
+
+    tips = []
+    # Tip 1: biggest category
+    if cat_totals:
+        top_cat = max(cat_totals, key=cat_totals.get)
+        top_pct = round(cat_totals[top_cat] / max(total, 1) * 100)
+        if top_pct >= 40:
+            tips.append(f"🔴 {top_cat} — {top_pct}% всех расходов. Стоит обратить внимание!")
+        elif top_pct >= 25:
+            tips.append(f"🟡 {top_cat} — основная статья расходов ({top_pct}%)")
+
+    # Tip 2: budget warnings
+    for b in budgets:
+        if b["percent"] >= 90:
+            tips.append(f"⚠️ Бюджет «{b['category']}» почти исчерпан ({b['percent']:.0f}%)")
+        elif b["percent"] >= 70:
+            tips.append(f"📊 Бюджет «{b['category']}» использован на {b['percent']:.0f}%")
+
+    # Tip 3: daily average
+    daily_avg = total / days_passed
+    if daily_avg > 0:
+        tips.append(f"📈 Средний расход: {round(daily_avg)} руб./день")
+
+    # Tip 4: small frequent expenses
+    freq = {}
+    for t in txns:
+        if t["amount"] > 0 and t["amount"] < 500:
+            cat = t["category"]
+            freq[cat] = freq.get(cat, 0) + 1
+    for cat, count in freq.items():
+        if count >= 10:
+            tips.append(f"☕ {cat}: {count} мелких покупок — вместе {round(cat_totals.get(cat, 0))} руб.")
+
+    if not tips:
+        tips.append("✅ Расходы в норме! Продолжайте в том же духе.")
+
+    return _json_response({"tips": tips})
+
+
 # ─── App factory ──────────────────────────────────────────
 
 
@@ -736,6 +901,12 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_post("/api/goals", handle_add_goal)
     app.router.add_post("/api/budgets", handle_set_budget)
     app.router.add_post("/api/subscriptions/delete", handle_delete_subscription)
+    app.router.add_post("/api/budgets/delete", handle_delete_budget)
+    app.router.add_post("/api/goals/delete", handle_delete_goal)
+    app.router.add_post("/api/goals/topup", handle_topup_goal)
+    app.router.add_get("/api/trends", handle_trends)
+    app.router.add_get("/api/forecast", handle_forecast)
+    app.router.add_get("/api/recommendations", handle_recommendations)
 
     return app
 
