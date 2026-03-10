@@ -90,11 +90,17 @@ async def auth_middleware(request, handler):
 
 
 async def handle_index(request):
-    """Отдать static/index.html."""
+    """Отдать static/index.html (без кэширования)."""
     html_path = STATIC_DIR / "index.html"
     if not html_path.exists():
         return web.Response(text="Dashboard not found", status=404)
-    return web.FileResponse(html_path)
+    content = html_path.read_text("utf-8")
+    return web.Response(
+        text=content,
+        content_type="text/html",
+        charset="utf-8",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 async def handle_summary_month(request):
