@@ -99,7 +99,11 @@ async def handle_index(request):
         text=content,
         content_type="text/html",
         charset="utf-8",
-        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
     )
 
 

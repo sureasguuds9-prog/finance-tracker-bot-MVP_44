@@ -55,7 +55,11 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 if not BOT_TOKEN:
     sys.exit("Ошибка: задайте BOT_TOKEN в файле .env")
 
-WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
+_raw_webapp_url = os.getenv("WEBAPP_URL", "").strip()
+# Версионный параметр — при обновлении Mini App увеличить,
+# чтобы Telegram мобильный WebView сбросил кэш
+WEBAPP_VERSION = "2"
+WEBAPP_URL = f"{_raw_webapp_url}?v={WEBAPP_VERSION}" if _raw_webapp_url else ""
 
 bot = Bot(token=BOT_TOKEN)
 router = Router()
