@@ -79,15 +79,33 @@ ALL_CATEGORIES = list(CATEGORY_KEYWORDS.keys()) + ["Другое"]
 
 @router.message(CommandStart())
 async def cmd_start(message: Message):
-    await message.answer(
-        "Привет! Я — Smart Finance Tracker\n\n"
-        "Просто напиши трату, например:\n"
+    name = message.from_user.first_name or "друг"
+    text = (
+        f"👋 Привет, <b>{name}</b>!\n\n"
+        "Я — <b>Smart Finance Tracker</b>, твой умный помощник "
+        "по управлению финансами.\n\n"
+        "💡 <b>Что я умею:</b>\n"
+        "• Записывать расходы — просто напиши текстом или голосовым\n"
+        "• AI сам определит сумму и категорию\n"
+        "• Аналитика, бюджеты, цели, подписки, челленджи\n"
+        "• Конвертер валют по курсу ЦБ\n\n"
+        "✏️ <b>Попробуй прямо сейчас:</b>\n"
         "  <i>Кофе 300</i>\n"
-        "  <i>Такси 450</i>\n"
-        "  <i>макароны 400 водка 300</i>\n\n"
-        "Команды: /help",
-        parse_mode="HTML",
+        "  <i>Такси до работы 450</i>\n"
+        "  <i>продукты 2500 и обед 600</i>\n\n"
+        "📊 Вся аналитика — в <b>Mini App</b> 👇\n"
+        "Все команды: /help"
     )
+    if WEBAPP_URL:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(
+                text="📊 Открыть Mini App",
+                web_app=WebAppInfo(url=_webapp_url()),
+            )],
+        ])
+        await message.answer(text, parse_mode="HTML", reply_markup=keyboard)
+    else:
+        await message.answer(text, parse_mode="HTML")
 
 
 @router.message(Command("help"))
