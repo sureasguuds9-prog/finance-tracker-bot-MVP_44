@@ -129,6 +129,24 @@
         .top-item { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); }
         .top-item:last-child { border-bottom: none; }
 
+        /* Bar chart */
+        .bar-chart-container { position: relative; margin: 16px 0; }
+
+        /* Compare section */
+        .compare-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .compare-total { font-size: 20px; font-weight: 700; }
+        .compare-diff { font-size: 14px; font-weight: 600; }
+        .compare-diff.up { color: #ff3b30; }
+        .compare-diff.down { color: #34c759; }
+        .compare-diff.neutral { color: var(--tg-theme-hint-color, #999); }
+        .compare-cat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); font-size: 13px; }
+        .compare-cat-row:last-child { border-bottom: none; }
+        .compare-cat-name { flex: 1; }
+        .compare-cat-vals { display: flex; gap: 10px; align-items: center; }
+        .compare-cat-cur { font-weight: 600; min-width: 65px; text-align: right; }
+        .compare-cat-prev { color: var(--tg-theme-hint-color, #999); min-width: 65px; text-align: right; }
+        .compare-cat-diff { min-width: 65px; text-align: right; font-weight: 500; }
+
         /* Converter */
         .rate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
         .rate-card { text-align: center; }
@@ -191,6 +209,14 @@
         <div class="card">
             <div class="card-title">Топ расходов</div>
             <div id="an-top"></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Расходы по категориям</div>
+            <div class="bar-chart-container" id="bar-chart-wrap"><canvas id="anBarChart"></canvas></div>
+        </div>
+        <div class="card" id="compare-card" style="display:none">
+            <div class="card-title">Сравнение с прошлым месяцем</div>
+            <div id="compare-content"></div>
         </div>
     </div>
 </div>
@@ -272,6 +298,7 @@ async function api(path, opts) {
 
 // ─── Analytics (День/Неделя/Месяц) ──────────────────────
 let anChart = null;
+let anBarChart = null;
 let currentPeriod = "month";
 
 document.querySelectorAll(".period-btn").forEach(btn => {
@@ -299,12 +326,17 @@ async function loadAnalytics(period) {
         document.getElementById("an-count").textContent = d.tx_count;
 
         const cats = d.by_category || [];
+        const themeHint = getComputedStyle(document.body).getPropertyValue("--tg-theme-hint-color") || "#999";
+        const themeText = getComputedStyle(document.body).getPropertyValue("--tg-theme-text-color") || "#000";
+        const themeBg = getComputedStyle(document.body).getPropertyValue("--tg-theme-bg-color") || "#fff";
+
+        // Doughnut chart
         if (cats.length > 0) {
             const ctx = document.getElementById("anChart").getContext("2d");
             if (anChart) anChart.destroy();
             anChart = new Chart(ctx, {
                 type: "doughnut",
-                data: { labels: cats.map(c => c.category), datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS.slice(0, cats.length), borderWidth: 2, borderColor: getComputedStyle(document.body).getPropertyValue("--tg-theme-bg-color") || "#fff" }] },
+                data: { labels: cats.map(c => c.category), datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS.slice(0, cats.length), borderWidth: 2, borderColor: themeBg }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.label + ": " + fmt(c.raw) + " руб." } } }, cutout: "60%" }
             });
             document.getElementById("an-cats").innerHTML = cats.map((c, i) => `<div class="cat-item"><span class="cat-dot" style="background:${COLORS[i % COLORS.length]}"></span><span class="cat-name">${c.category}</span><span class="cat-amount">${fmt(c.total)} руб.</span><span class="cat-pct">${c.percent}%</span></div>`).join("");
@@ -313,8 +345,72 @@ async function loadAnalytics(period) {
             if (anChart) { anChart.destroy(); anChart = null; }
         }
 
+        // Bar chart (horizontal)
+        const barCtx = document.getElementById("anBarChart").getContext("2d");
+        if (anBarChart) anBarChart.destroy();
+        if (cats.length > 0) {
+            document.getElementById("bar-chart-wrap").style.height = Math.max(200, cats.length * 38) + "px";
+            anBarChart = new Chart(barCtx, {
+                type: "bar",
+                data: {
+                    labels: cats.map(c => c.category),
+                    datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS.slice(0, cats.length), borderRadius: 4 }]
+                },
+                options: {
+                    indexAxis: "y",
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (c) => fmt(c.raw) + " руб." } }
+                    },
+                    scales: {
+                        x: { ticks: { callback: (v) => fmt(v), color: themeHint }, grid: { display: false } },
+                        y: { ticks: { color: themeText, font: { size: 12 } }, grid: { display: false } }
+                    }
+                }
+            });
+        } else {
+            anBarChart = null;
+            document.getElementById("bar-chart-wrap").style.height = "0px";
+        }
+
+        // Top expenses
         const top = d.top_expenses || [];
         document.getElementById("an-top").innerHTML = top.length ? top.map(t => `<div class="top-item"><span>${escHtml(t.desc)}</span><span style="font-weight:600">${fmt(t.amount)} руб.</span></div>`).join("") : '<div style="padding:8px;color:var(--tg-theme-hint-color,#999);font-size:13px">Нет данных</div>';
+
+        // Compare section (only for month)
+        const compareCard = document.getElementById("compare-card");
+        if (period === "month") {
+            try {
+                const cmp = await api("/api/compare");
+                if (cmp.current_total > 0 || cmp.previous_total > 0) {
+                    const diff = cmp.diff;
+                    const diffPct = cmp.diff_pct;
+                    const arrow = diff > 0 ? "↑" : (diff < 0 ? "↓" : "=");
+                    const sign = diff > 0 ? "+" : "";
+                    const diffClass = diff > 0 ? "up" : (diff < 0 ? "down" : "neutral");
+                    let html = `<div class="compare-header">
+                        <div><div style="font-size:13px;color:${themeHint}">Этот месяц</div><div class="compare-total">${fmt(cmp.current_total)} руб.</div></div>
+                        <div style="text-align:right"><div style="font-size:13px;color:${themeHint}">Прошлый</div><div class="compare-total">${fmt(cmp.previous_total)} руб.</div></div>
+                    </div>
+                    <div style="text-align:center;margin-bottom:12px">
+                        <span class="compare-diff ${diffClass}">${arrow} ${sign}${fmt(diff)} руб. (${sign}${Math.round(diffPct)}%)</span>
+                    </div>`;
+                    if (cmp.by_category && cmp.by_category.length > 0) {
+                        html += cmp.by_category.map(c => {
+                            const cSign = c.diff > 0 ? "+" : "";
+                            const cClass = c.diff > 0 ? "up" : (c.diff < 0 ? "down" : "neutral");
+                            return `<div class="compare-cat-row"><span class="compare-cat-name">${escHtml(c.category)}</span><div class="compare-cat-vals"><span class="compare-cat-cur">${fmt(c.current)}</span><span class="compare-cat-prev">${fmt(c.previous)}</span><span class="compare-cat-diff compare-diff ${cClass}">${cSign}${fmt(c.diff)}</span></div></div>`;
+                        }).join("");
+                    }
+                    document.getElementById("compare-content").innerHTML = html;
+                    compareCard.style.display = "block";
+                } else { compareCard.style.display = "none"; }
+            } catch (e) { compareCard.style.display = "none"; }
+        } else {
+            compareCard.style.display = "none";
+        }
 
         document.getElementById("an-loading").style.display = "none";
         document.getElementById("an-content").style.display = "block";

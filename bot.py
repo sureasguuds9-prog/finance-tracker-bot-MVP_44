@@ -87,10 +87,7 @@ async def cmd_help(message: Message):
     await message.answer(
         "<b>Основные:</b>\n"
         "Напиши трату текстом или голосовым\n"
-        "/history — последние операции\n"
-        "/month — аналитика за месяц\n"
-        "/week — аналитика за неделю\n"
-        "/top — топ крупных трат\n"
+        "/analytics — открыть аналитику (Mini App)\n"
         "/categories — категории\n\n"
         "<b>Управление:</b>\n"
         "/edit &lt;ID&gt; сумма 500 — изменить сумму\n"
@@ -100,13 +97,10 @@ async def cmd_help(message: Message):
         "/budget Продукты 15000 — лимит на месяц\n"
         "/budget — показать все бюджеты\n"
         "/budget_del Продукты — удалить лимит\n\n"
-        "<b>Аналитика:</b>\n"
-        "/compare — сравнить с прошлым месяцем\n"
-        "/chart — график расходов по категориям\n"
-        "/export — скачать CSV\n\n"
         "<b>Доходы:</b>\n"
         "/income 50000 Зарплата — записать доход\n"
-        "/balance — баланс (доходы - расходы)\n\n"
+        "/balance — баланс (доходы - расходы)\n"
+        "/export — скачать CSV\n\n"
         "<b>Цели:</b>\n"
         "/goal Отпуск 100000 — создать цель\n"
         "/goals — мои цели\n"
@@ -120,28 +114,33 @@ async def cmd_help(message: Message):
         "/calendar — календарь расходов\n"
         "/challenge — создать челлендж\n"
         "/challenges — мои челленджи\n"
-        "/convert 100 USD — конвертер валют\n"
-        "/dashboard — интерактивный дашборд",
+        "/convert 100 USD — конвертер валют",
         parse_mode="HTML",
     )
 
 
-@router.message(Command("dashboard"))
-async def cmd_dashboard(message: Message):
+@router.message(Command("analytics"))
+async def cmd_analytics(message: Message):
     if not WEBAPP_URL:
         await message.answer(
-            "Dashboard ещё не настроен.\n"
+            "Аналитика ещё не настроена.\n"
             "Установите WEBAPP_URL в переменных окружения."
         )
         return
 
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
-            text="Открыть Dashboard",
+            text="Открыть аналитику",
             web_app=WebAppInfo(url=WEBAPP_URL),
         )],
     ])
-    await message.answer("Нажмите кнопку, чтобы открыть интерактивный дашборд:", reply_markup=keyboard)
+    await message.answer("Нажмите кнопку, чтобы открыть аналитику:", reply_markup=keyboard)
+
+
+@router.message(Command("dashboard"))
+async def cmd_dashboard(message: Message):
+    """Обратная совместимость — перенаправляем на /analytics."""
+    await cmd_analytics(message)
 
 
 # ─── Цели ────────────────────────────────────────────────
@@ -1336,16 +1335,10 @@ async def main():
     commands = [
         BotCommand(command="start", description="Начать работу"),
         BotCommand(command="help", description="Помощь и команды"),
-        BotCommand(command="history", description="История операций"),
-        BotCommand(command="month", description="Аналитика за месяц"),
-        BotCommand(command="week", description="Аналитика за неделю"),
-        BotCommand(command="top", description="Топ крупных трат"),
-        BotCommand(command="compare", description="Сравнить месяцы"),
-        BotCommand(command="chart", description="График расходов"),
         BotCommand(command="budget", description="Бюджеты"),
         BotCommand(command="balance", description="Баланс"),
-        BotCommand(command="export", description="Экспорт CSV"),
         BotCommand(command="income", description="Записать доход"),
+        BotCommand(command="export", description="Экспорт CSV"),
         BotCommand(command="categories", description="Категории"),
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
@@ -1359,7 +1352,7 @@ async def main():
         BotCommand(command="convert", description="Конвертер валют"),
     ]
     if WEBAPP_URL:
-        commands.insert(2, BotCommand(command="dashboard", description="Открыть дашборд"))
+        commands.insert(2, BotCommand(command="analytics", description="Открыть аналитику"))
     await bot.set_my_commands(commands)
 
     dp = Dispatcher()
