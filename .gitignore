@@ -1,8 +1,40 @@
+# Environment
 .env
+.env.local
+.env.production
+
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Database
 *.db
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Project specific
 наработки/
 .claude/
 StarWars.csv
+
+# Logs
+*.log
+
+# Virtual environment
+venv/
+.venv/
+env/
