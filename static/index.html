@@ -15,43 +15,78 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: var(--tg-theme-bg-color, #ffffff);
             color: var(--tg-theme-text-color, #000000);
-            padding: 0 0 100px 0; min-height: 100vh;
+            padding: 0; min-height: 100vh;
+            scroll-behavior: smooth;
         }
-        .header { background: var(--tg-theme-header-bg-color, #2481cc); color: #fff; padding: 16px 20px; text-align: center; }
+        .header { background: var(--tg-theme-header-bg-color, #2481cc); color: #fff; padding: 16px 20px 16px 56px; text-align: center; position: sticky; top: 0; z-index: 90; }
         .header h1 { font-size: 18px; font-weight: 600; }
         .header .subtitle { font-size: 13px; opacity: 0.8; margin-top: 4px; }
 
-        /* Bottom tab bar — scrollable large pills */
-        .tab-bar {
-            position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
-            display: flex; gap: 8px; align-items: center;
-            overflow-x: auto; -webkit-overflow-scrolling: touch;
-            background: var(--tg-theme-secondary-bg-color, #f7f7f7);
-            border-top: 1px solid var(--tg-theme-hint-color, #ddd);
-            padding: 10px 12px calc(env(safe-area-inset-bottom, 20px) + 14px);
-            scrollbar-width: none; -ms-overflow-style: none;
+        /* ─── Floating nav button ─── */
+        .nav-fab {
+            position: fixed; top: 12px; left: 12px; z-index: 200;
+            width: 40px; height: 40px; border-radius: 12px;
+            background: rgba(255,255,255,0.95); color: #2481cc;
+            border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; line-height: 1;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+            -webkit-tap-highlight-color: transparent;
+            transition: transform 0.2s, background 0.2s;
         }
-        .tab-bar::-webkit-scrollbar { display: none; }
-        .tab-bar-item {
-            flex-shrink: 0; display: flex; align-items: center; gap: 8px;
-            padding: 10px 18px; border-radius: 16px; cursor: pointer;
-            background: var(--tg-theme-bg-color, #fff);
-            color: var(--tg-theme-hint-color, #999);
-            border: 1.5px solid var(--tg-theme-hint-color, #ddd);
-            transition: all 0.25s; white-space: nowrap;
-            -webkit-tap-highlight-color: transparent; user-select: none;
-        }
-        .tab-bar-item.active {
-            background: var(--tg-theme-button-color, #2481cc);
-            color: var(--tg-theme-button-text-color, #fff);
-            border-color: transparent;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-        }
-        .tab-bar-icon { font-size: 20px; line-height: 1; }
-        .tab-bar-label { font-size: 14px; font-weight: 600; }
+        .nav-fab:active { transform: scale(0.92); }
+        .nav-fab.open { background: var(--tg-theme-button-color, #2481cc); color: #fff; }
 
-        .tab-content { display: none; padding: 16px; }
-        .tab-content.active { display: block; }
+        /* ─── Nav overlay menu ─── */
+        .nav-overlay {
+            position: fixed; inset: 0; z-index: 150;
+            background: rgba(0,0,0,0.4);
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.25s;
+        }
+        .nav-overlay.open { opacity: 1; pointer-events: auto; }
+
+        .nav-menu {
+            position: fixed; top: 0; left: 0; z-index: 160;
+            width: 260px; max-height: 100vh; overflow-y: auto;
+            background: var(--tg-theme-bg-color, #fff);
+            box-shadow: 4px 0 24px rgba(0,0,0,0.15);
+            transform: translateX(-100%);
+            transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+            padding: 70px 0 env(safe-area-inset-bottom, 20px);
+        }
+        .nav-menu.open { transform: translateX(0); }
+
+        .nav-menu-item {
+            display: flex; align-items: center; gap: 14px;
+            padding: 16px 24px; cursor: pointer;
+            color: var(--tg-theme-text-color, #000);
+            font-size: 15px; font-weight: 500;
+            transition: background 0.15s;
+            -webkit-tap-highlight-color: transparent;
+            border-left: 3px solid transparent;
+        }
+        .nav-menu-item:active { background: var(--tg-theme-secondary-bg-color, #f0f0f0); }
+        .nav-menu-item.active {
+            color: var(--tg-theme-link-color, #2481cc);
+            border-left-color: var(--tg-theme-link-color, #2481cc);
+            background: rgba(36,129,204,0.06);
+        }
+        .nav-menu-icon { font-size: 22px; width: 28px; text-align: center; }
+        .nav-menu-label { flex: 1; }
+
+        /* ─── Sections on single page ─── */
+        .section {
+            padding: 20px 16px; min-height: 120px;
+            border-bottom: 8px solid var(--tg-theme-secondary-bg-color, #f0f0f0);
+        }
+        .section:last-child { border-bottom: none; padding-bottom: 40px; }
+        .section-header {
+            display: flex; align-items: center; gap: 10px;
+            margin-bottom: 16px;
+        }
+        .section-header-icon { font-size: 24px; }
+        .section-header-title { font-size: 18px; font-weight: 700; }
 
         /* Period toggle */
         .period-toggle { display: flex; gap: 6px; margin-bottom: 14px; }
@@ -197,13 +232,32 @@
     </style>
 </head>
 <body>
+
+<!-- Floating nav button -->
+<button class="nav-fab" id="navFab" onclick="toggleNav()">☰</button>
+
+<!-- Overlay -->
+<div class="nav-overlay" id="navOverlay" onclick="closeNav()"></div>
+
+<!-- Side menu -->
+<div class="nav-menu" id="navMenu">
+    <div class="nav-menu-item active" data-section="sec-analytics" onclick="goTo(this)"><span class="nav-menu-icon">📊</span><span class="nav-menu-label">Аналитика</span></div>
+    <div class="nav-menu-item" data-section="sec-transactions" onclick="goTo(this)"><span class="nav-menu-icon">💳</span><span class="nav-menu-label">Операции</span></div>
+    <div class="nav-menu-item" data-section="sec-budgets" onclick="goTo(this)"><span class="nav-menu-icon">📋</span><span class="nav-menu-label">Бюджеты</span></div>
+    <div class="nav-menu-item" data-section="sec-goals" onclick="goTo(this)"><span class="nav-menu-icon">🎯</span><span class="nav-menu-label">Цели</span></div>
+    <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-icon">🔄</span><span class="nav-menu-label">Подписки</span></div>
+    <div class="nav-menu-item" data-section="sec-challenges" onclick="goTo(this)"><span class="nav-menu-icon">🏆</span><span class="nav-menu-label">Челленджи</span></div>
+    <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-icon">💱</span><span class="nav-menu-label">Валюты</span></div>
+</div>
+
 <div class="header">
     <h1>Smart Finance Tracker</h1>
     <div class="subtitle" id="period-label">Загрузка...</div>
 </div>
 
-<!-- Analytics Tab -->
-<div id="tab-analytics" class="tab-content active">
+<!-- ═══ Analytics ═══ -->
+<div id="sec-analytics" class="section">
+    <div class="section-header"><span class="section-header-icon">📊</span><span class="section-header-title">Аналитика</span></div>
     <div class="period-toggle">
         <div class="period-btn" data-period="day">День</div>
         <div class="period-btn" data-period="week">Неделя</div>
@@ -242,8 +296,9 @@
     </div>
 </div>
 
-<!-- Transactions (with add expense form + CSV) -->
-<div id="tab-transactions" class="tab-content">
+<!-- ═══ Transactions ═══ -->
+<div id="sec-transactions" class="section">
+    <div class="section-header"><span class="section-header-icon">💳</span><span class="section-header-title">Операции</span></div>
     <div class="card add-form">
         <div class="card-title">Быстрая запись расхода</div>
         <div class="form-row">
@@ -281,8 +336,9 @@
     <button class="export-btn" id="csv-btn" onclick="downloadCSV()">📥 Скачать CSV</button>
 </div>
 
-<!-- Budgets (with add budget form) -->
-<div id="tab-budgets" class="tab-content">
+<!-- ═══ Budgets ═══ -->
+<div id="sec-budgets" class="section">
+    <div class="section-header"><span class="section-header-icon">📋</span><span class="section-header-title">Бюджеты</span></div>
     <div class="card add-form">
         <div class="card-title">Установить лимит</div>
         <div class="form-row">
@@ -316,8 +372,9 @@
     <div id="budget-list"></div>
 </div>
 
-<!-- Goals (with add goal form) -->
-<div id="tab-goals" class="tab-content">
+<!-- ═══ Goals ═══ -->
+<div id="sec-goals" class="section">
+    <div class="section-header"><span class="section-header-icon">🎯</span><span class="section-header-title">Цели</span></div>
     <div class="card add-form">
         <div class="card-title">Новая цель</div>
         <div class="form-row">
@@ -334,8 +391,9 @@
     <div id="goals-list"></div>
 </div>
 
-<!-- Subscriptions (with add + delete) -->
-<div id="tab-subscriptions" class="tab-content">
+<!-- ═══ Subscriptions ═══ -->
+<div id="sec-subscriptions" class="section">
+    <div class="section-header"><span class="section-header-icon">🔄</span><span class="section-header-title">Подписки</span></div>
     <div class="card add-form">
         <div class="card-title">Добавить подписку / платёж</div>
         <div class="form-row">
@@ -359,8 +417,9 @@
     <div id="subs-content"></div>
 </div>
 
-<!-- Challenges (with add form) -->
-<div id="tab-challenges" class="tab-content">
+<!-- ═══ Challenges ═══ -->
+<div id="sec-challenges" class="section">
+    <div class="section-header"><span class="section-header-icon">🏆</span><span class="section-header-title">Челленджи</span></div>
     <div class="card add-form">
         <div class="card-title">Создать челлендж</div>
         <div class="type-toggle">
@@ -394,21 +453,11 @@
     <div id="ch-content"></div>
 </div>
 
-<!-- Converter -->
-<div id="tab-converter" class="tab-content">
+<!-- ═══ Converter ═══ -->
+<div id="sec-converter" class="section">
+    <div class="section-header"><span class="section-header-icon">💱</span><span class="section-header-title">Валюты</span></div>
     <div class="loading" id="conv-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="conv-content"></div>
-</div>
-
-<!-- Bottom Tab Bar -->
-<div class="tab-bar">
-    <div class="tab-bar-item active" data-tab="analytics"><div class="tab-bar-icon">📊</div><div class="tab-bar-label">Аналитика</div></div>
-    <div class="tab-bar-item" data-tab="transactions"><div class="tab-bar-icon">💳</div><div class="tab-bar-label">Операции</div></div>
-    <div class="tab-bar-item" data-tab="budgets"><div class="tab-bar-icon">📋</div><div class="tab-bar-label">Бюджеты</div></div>
-    <div class="tab-bar-item" data-tab="goals"><div class="tab-bar-icon">🎯</div><div class="tab-bar-label">Цели</div></div>
-    <div class="tab-bar-item" data-tab="subscriptions"><div class="tab-bar-icon">🔄</div><div class="tab-bar-label">Подписки</div></div>
-    <div class="tab-bar-item" data-tab="challenges"><div class="tab-bar-icon">🏆</div><div class="tab-bar-label">Челленджи</div></div>
-    <div class="tab-bar-item" data-tab="converter"><div class="tab-bar-icon">💱</div><div class="tab-bar-label">Валюты</div></div>
 </div>
 
 <script>
@@ -418,25 +467,70 @@ const API_HEADERS = { "Authorization": "tma " + INIT_DATA };
 const COLORS = ["#FF6384","#36A2EB","#FFCE56","#4BC0C0","#9966FF","#FF9F40","#C9CBCF","#7BC67E","#E77C8E","#A78BFA","#F59E0B","#10B981","#EF4444","#8B5CF6","#EC4899","#14B8A6","#F97316","#6366F1"];
 function fmt(n) { return Math.round(n).toLocaleString("ru-RU"); }
 function escHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
-const loaded = {};
 
-// Tabs (bottom bar)
-document.querySelectorAll(".tab-bar-item").forEach(tab => {
-    tab.addEventListener("click", () => {
-        document.querySelectorAll(".tab-bar-item").forEach(t => t.classList.remove("active"));
-        document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
-        tab.classList.add("active");
-        tab.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-        document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
-        const t = tab.dataset.tab;
-        if (t === "transactions" && !loaded.tx) loadTransactions();
-        if (t === "budgets" && !loaded.budgets) loadBudgets();
-        if (t === "goals" && !loaded.goals) loadGoals();
-        if (t === "subscriptions" && !loaded.subs) loadSubscriptions();
-        if (t === "challenges" && !loaded.ch) loadChallenges();
-        if (t === "converter" && !loaded.conv) loadConverter();
+// ─── Navigation ──────────────────────────────────────────
+let navOpen = false;
+function toggleNav() {
+    navOpen = !navOpen;
+    document.getElementById("navMenu").classList.toggle("open", navOpen);
+    document.getElementById("navOverlay").classList.toggle("open", navOpen);
+    document.getElementById("navFab").classList.toggle("open", navOpen);
+    document.getElementById("navFab").textContent = navOpen ? "✕" : "☰";
+}
+function closeNav() { if (navOpen) toggleNav(); }
+
+function goTo(el) {
+    const secId = el.dataset.section;
+    document.querySelectorAll(".nav-menu-item").forEach(i => i.classList.remove("active"));
+    el.classList.add("active");
+    closeNav();
+    const sec = document.getElementById(secId);
+    if (sec) {
+        sec.scrollIntoView({ behavior: "smooth", block: "start" });
+        // lazy load if needed
+        lazyLoad(secId);
+    }
+}
+
+// Track scroll position to highlight current section in menu
+const sections = ["sec-analytics","sec-transactions","sec-budgets","sec-goals","sec-subscriptions","sec-challenges","sec-converter"];
+let scrollTicking = false;
+window.addEventListener("scroll", () => {
+    if (!scrollTicking) {
+        requestAnimationFrame(() => { updateActiveNav(); scrollTicking = false; });
+        scrollTicking = true;
+    }
+}, { passive: true });
+
+function updateActiveNav() {
+    const scrollY = window.scrollY + 80;
+    let current = sections[0];
+    for (const id of sections) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= scrollY) current = id;
+    }
+    document.querySelectorAll(".nav-menu-item").forEach(item => {
+        item.classList.toggle("active", item.dataset.section === current);
     });
-});
+}
+
+// ─── Lazy loading on scroll (IntersectionObserver) ───────
+const loaded = {};
+function lazyLoad(secId) {
+    if (secId === "sec-transactions" && !loaded.tx) loadTransactions();
+    if (secId === "sec-budgets" && !loaded.budgets) loadBudgets();
+    if (secId === "sec-goals" && !loaded.goals) loadGoals();
+    if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
+    if (secId === "sec-challenges" && !loaded.ch) loadChallenges();
+    if (secId === "sec-converter" && !loaded.conv) loadConverter();
+}
+
+const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) lazyLoad(entry.target.id);
+    });
+}, { rootMargin: "200px" });
+sections.forEach(id => { const el = document.getElementById(id); if (el) observer.observe(el); });
 
 async function api(path, opts) {
     const res = await fetch(path, { headers: API_HEADERS, ...opts });
@@ -478,7 +572,6 @@ async function loadAnalytics(period) {
         const themeText = getComputedStyle(document.body).getPropertyValue("--tg-theme-text-color") || "#000";
         const themeBg = getComputedStyle(document.body).getPropertyValue("--tg-theme-bg-color") || "#fff";
 
-        // Doughnut chart
         if (cats.length > 0) {
             const ctx = document.getElementById("anChart").getContext("2d");
             if (anChart) anChart.destroy();
@@ -493,72 +586,38 @@ async function loadAnalytics(period) {
             if (anChart) { anChart.destroy(); anChart = null; }
         }
 
-        // Bar chart (horizontal)
         const barCtx = document.getElementById("anBarChart").getContext("2d");
         if (anBarChart) anBarChart.destroy();
         if (cats.length > 0) {
             document.getElementById("bar-chart-wrap").style.height = Math.max(200, cats.length * 38) + "px";
             anBarChart = new Chart(barCtx, {
                 type: "bar",
-                data: {
-                    labels: cats.map(c => c.category),
-                    datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS.slice(0, cats.length), borderRadius: 4 }]
-                },
-                options: {
-                    indexAxis: "y",
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { label: (c) => fmt(c.raw) + " руб." } }
-                    },
-                    scales: {
-                        x: { ticks: { callback: (v) => fmt(v), color: themeHint }, grid: { display: false } },
-                        y: { ticks: { color: themeText, font: { size: 12 } }, grid: { display: false } }
-                    }
-                }
+                data: { labels: cats.map(c => c.category), datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS.slice(0, cats.length), borderRadius: 4 }] },
+                options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => fmt(c.raw) + " руб." } } }, scales: { x: { ticks: { callback: (v) => fmt(v), color: themeHint }, grid: { display: false } }, y: { ticks: { color: themeText, font: { size: 12 } }, grid: { display: false } } } }
             });
-        } else {
-            anBarChart = null;
-            document.getElementById("bar-chart-wrap").style.height = "0px";
-        }
+        } else { anBarChart = null; document.getElementById("bar-chart-wrap").style.height = "0px"; }
 
-        // Top expenses
         const top = d.top_expenses || [];
         document.getElementById("an-top").innerHTML = top.length ? top.map(t => `<div class="top-item"><span>${escHtml(t.desc)}</span><span style="font-weight:600">${fmt(t.amount)} руб.</span></div>`).join("") : '<div style="padding:8px;color:var(--tg-theme-hint-color,#999);font-size:13px">Нет данных</div>';
 
-        // Compare section (only for month)
         const compareCard = document.getElementById("compare-card");
         if (period === "month") {
             try {
                 const cmp = await api("/api/compare");
                 if (cmp.current_total > 0 || cmp.previous_total > 0) {
-                    const diff = cmp.diff;
-                    const diffPct = cmp.diff_pct;
+                    const diff = cmp.diff, diffPct = cmp.diff_pct;
                     const arrow = diff > 0 ? "↑" : (diff < 0 ? "↓" : "=");
                     const sign = diff > 0 ? "+" : "";
                     const diffClass = diff > 0 ? "up" : (diff < 0 ? "down" : "neutral");
-                    let html = `<div class="compare-header">
-                        <div><div style="font-size:13px;color:${themeHint}">Этот месяц</div><div class="compare-total">${fmt(cmp.current_total)} руб.</div></div>
-                        <div style="text-align:right"><div style="font-size:13px;color:${themeHint}">Прошлый</div><div class="compare-total">${fmt(cmp.previous_total)} руб.</div></div>
-                    </div>
-                    <div style="text-align:center;margin-bottom:12px">
-                        <span class="compare-diff ${diffClass}">${arrow} ${sign}${fmt(diff)} руб. (${sign}${Math.round(diffPct)}%)</span>
-                    </div>`;
+                    let html = `<div class="compare-header"><div><div style="font-size:13px;color:${themeHint}">Этот месяц</div><div class="compare-total">${fmt(cmp.current_total)} руб.</div></div><div style="text-align:right"><div style="font-size:13px;color:${themeHint}">Прошлый</div><div class="compare-total">${fmt(cmp.previous_total)} руб.</div></div></div><div style="text-align:center;margin-bottom:12px"><span class="compare-diff ${diffClass}">${arrow} ${sign}${fmt(diff)} руб. (${sign}${Math.round(diffPct)}%)</span></div>`;
                     if (cmp.by_category && cmp.by_category.length > 0) {
-                        html += cmp.by_category.map(c => {
-                            const cSign = c.diff > 0 ? "+" : "";
-                            const cClass = c.diff > 0 ? "up" : (c.diff < 0 ? "down" : "neutral");
-                            return `<div class="compare-cat-row"><span class="compare-cat-name">${escHtml(c.category)}</span><div class="compare-cat-vals"><span class="compare-cat-cur">${fmt(c.current)}</span><span class="compare-cat-prev">${fmt(c.previous)}</span><span class="compare-cat-diff compare-diff ${cClass}">${cSign}${fmt(c.diff)}</span></div></div>`;
-                        }).join("");
+                        html += cmp.by_category.map(c => { const cSign = c.diff > 0 ? "+" : ""; const cClass = c.diff > 0 ? "up" : (c.diff < 0 ? "down" : "neutral"); return `<div class="compare-cat-row"><span class="compare-cat-name">${escHtml(c.category)}</span><div class="compare-cat-vals"><span class="compare-cat-cur">${fmt(c.current)}</span><span class="compare-cat-prev">${fmt(c.previous)}</span><span class="compare-cat-diff compare-diff ${cClass}">${cSign}${fmt(c.diff)}</span></div></div>`; }).join("");
                     }
                     document.getElementById("compare-content").innerHTML = html;
                     compareCard.style.display = "block";
                 } else { compareCard.style.display = "none"; }
             } catch (e) { compareCard.style.display = "none"; }
-        } else {
-            compareCard.style.display = "none";
-        }
+        } else { compareCard.style.display = "none"; }
 
         document.getElementById("an-loading").style.display = "none";
         document.getElementById("an-content").style.display = "block";
@@ -609,7 +668,7 @@ async function loadGoals() {
     } catch (e) { document.getElementById("goals-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
-// ─── Subscriptions (with Renew, Set Date, Delete) ────────
+// ─── Subscriptions ───────────────────────────────────────
 async function loadSubscriptions() {
     try {
         const data = await api("/api/subscriptions"); loaded.subs = true;
@@ -649,9 +708,7 @@ async function renewSub(subId, freq) {
     } catch (e) { alert("Ошибка продления"); }
 }
 
-function toggleDatePicker(id) {
-    document.getElementById("dp-" + id).classList.toggle("show");
-}
+function toggleDatePicker(id) { document.getElementById("dp-" + id).classList.toggle("show"); }
 
 async function saveDateSub(subId) {
     const newDate = document.getElementById("di-" + subId).value;
@@ -665,11 +722,7 @@ async function saveDateSub(subId) {
 async function deleteSub(name) {
     if (!confirm('Удалить подписку "' + name + '"?')) return;
     try {
-        await fetch("/api/subscriptions/delete", {
-            method: "POST",
-            headers: { ...API_HEADERS, "Content-Type": "application/json" },
-            body: JSON.stringify({ name })
-        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/subscriptions/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         loaded.subs = false; loadSubscriptions();
     } catch (e) { alert("Ошибка удаления"); }
 }
@@ -716,20 +769,13 @@ async function addExpense() {
     if (!desc || !amount) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание и сумму</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
-        await fetch("/api/transactions", {
-            method: "POST",
-            headers: { ...API_HEADERS, "Content-Type": "application/json" },
-            body: JSON.stringify({ description: desc, amount: parseFloat(amount), category })
-        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount: parseFloat(amount), category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         msgEl.innerHTML = '<div class="form-msg ok">✓ ' + escHtml(desc) + ' — ' + fmt(parseFloat(amount)) + ' руб.</div>';
         document.getElementById("exp-desc").value = "";
         document.getElementById("exp-amount").value = "";
-        loaded.tx = false;
-        setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
+        loaded.tx = false; setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
         loadTransactions();
-    } catch (e) {
-        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
     btn.disabled = false; btn.textContent = "Добавить";
 }
 
@@ -744,21 +790,12 @@ async function addSubscription() {
     if (!name || !amount) { msgEl.innerHTML = '<div class="form-msg err">Заполните название и сумму</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
-        await fetch("/api/subscriptions", {
-            method: "POST",
-            headers: { ...API_HEADERS, "Content-Type": "application/json" },
-            body: JSON.stringify({ name, amount: parseFloat(amount), frequency, next_payment })
-        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/subscriptions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name, amount: parseFloat(amount), frequency, next_payment }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         msgEl.innerHTML = '<div class="form-msg ok">✓ "' + escHtml(name) + '" добавлена</div>';
-        document.getElementById("sub-name").value = "";
-        document.getElementById("sub-amount").value = "";
-        document.getElementById("sub-date").value = "";
-        loaded.subs = false;
-        loadSubscriptions();
+        document.getElementById("sub-name").value = ""; document.getElementById("sub-amount").value = ""; document.getElementById("sub-date").value = "";
+        loaded.subs = false; loadSubscriptions();
         setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
-    } catch (e) {
-        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
     btn.disabled = false; btn.textContent = "Добавить подписку";
 }
 
@@ -781,20 +818,12 @@ async function addChallenge() {
     if (!target) { msgEl.innerHTML = '<div class="form-msg err">Укажите лимит</div>'; return; }
     btn.disabled = true; btn.textContent = "Создаю...";
     try {
-        await fetch("/api/challenges", {
-            method: "POST",
-            headers: { ...API_HEADERS, "Content-Type": "application/json" },
-            body: JSON.stringify({ type: selectedChType, target_value: parseFloat(target), category, duration_days: parseInt(days) })
-        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/challenges", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ type: selectedChType, target_value: parseFloat(target), category, duration_days: parseInt(days) }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         const tn = { daily_limit: "Лимит/день", no_category: "Без категории", total_limit: "Лимит за период" };
         msgEl.innerHTML = '<div class="form-msg ok">✓ "' + tn[selectedChType] + '" создан</div>';
-        document.getElementById("ch-target").value = "";
-        loaded.ch = false;
-        loadChallenges();
+        document.getElementById("ch-target").value = ""; loaded.ch = false; loadChallenges();
         setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
-    } catch (e) {
-        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
     btn.disabled = false; btn.textContent = "Создать челлендж";
 }
 
@@ -808,21 +837,12 @@ async function addGoal() {
     if (!name || !target) { msgEl.innerHTML = '<div class="form-msg err">Заполните название и сумму</div>'; return; }
     btn.disabled = true; btn.textContent = "Создаю...";
     try {
-        await fetch("/api/goals", {
-            method: "POST",
-            headers: { ...API_HEADERS, "Content-Type": "application/json" },
-            body: JSON.stringify({ name, target_amount: parseFloat(target), deadline })
-        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/goals", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name, target_amount: parseFloat(target), deadline }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         msgEl.innerHTML = '<div class="form-msg ok">✓ Цель "' + escHtml(name) + '" создана</div>';
-        document.getElementById("goal-name").value = "";
-        document.getElementById("goal-target").value = "";
-        document.getElementById("goal-deadline").value = "";
-        loaded.goals = false;
-        loadGoals();
+        document.getElementById("goal-name").value = ""; document.getElementById("goal-target").value = ""; document.getElementById("goal-deadline").value = "";
+        loaded.goals = false; loadGoals();
         setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
-    } catch (e) {
-        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
     btn.disabled = false; btn.textContent = "Создать цель";
 }
 
@@ -835,19 +855,11 @@ async function addBudget() {
     if (!limit) { msgEl.innerHTML = '<div class="form-msg err">Укажите лимит</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
-        await fetch("/api/budgets", {
-            method: "POST",
-            headers: { ...API_HEADERS, "Content-Type": "application/json" },
-            body: JSON.stringify({ category, monthly_limit: parseFloat(limit) })
-        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/budgets", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ category, monthly_limit: parseFloat(limit) }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         msgEl.innerHTML = '<div class="form-msg ok">✓ Лимит ' + escHtml(category) + ': ' + fmt(parseFloat(limit)) + ' руб./мес.</div>';
-        document.getElementById("bgt-limit").value = "";
-        loaded.budgets = false;
-        loadBudgets();
+        document.getElementById("bgt-limit").value = ""; loaded.budgets = false; loadBudgets();
         setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
-    } catch (e) {
-        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
     btn.disabled = false; btn.textContent = "Установить";
 }
 
@@ -857,7 +869,7 @@ function downloadCSV() {
     window.open(url, "_blank");
 }
 
-// Start
+// Start — load analytics immediately
 loadAnalytics("month");
 </script>
 </body>
