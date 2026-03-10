@@ -75,12 +75,12 @@
         .nav-menu-icon { font-size: 22px; width: 28px; text-align: center; }
         .nav-menu-label { flex: 1; }
 
-        /* ─── Sections on single page ─── */
+        /* ─── Sections (one at a time) ─── */
         .section {
+            display: none;
             padding: 20px 16px; min-height: 120px;
-            border-bottom: 8px solid var(--tg-theme-secondary-bg-color, #f0f0f0);
         }
-        .section:last-child { border-bottom: none; padding-bottom: 40px; }
+        .section.active { display: block; padding-bottom: 40px; }
         .section-header {
             display: flex; align-items: center; gap: 10px;
             margin-bottom: 16px;
@@ -158,19 +158,7 @@
         .sub-date-input { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; }
         .sub-date-save { padding: 6px 10px; border: none; border-radius: 6px; background: #34c759; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
 
-        /* Challenges */
-        .points-card { text-align: center; }
-        .points-value { font-size: 36px; font-weight: 700; color: var(--tg-theme-link-color, #2481cc); }
-        .points-label { font-size: 13px; color: var(--tg-theme-hint-color, #999); }
-        .challenge-card { margin-bottom: 12px; }
-        .ch-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-        .ch-name { font-size: 14px; font-weight: 600; }
-        .ch-days { font-size: 12px; color: var(--tg-theme-hint-color, #999); }
-        .ch-detail { font-size: 13px; color: var(--tg-theme-hint-color, #999); margin-bottom: 8px; }
-        .ch-bar-bg { height: 8px; background: var(--tg-theme-secondary-bg-color, #e0e0e0); border-radius: 4px; overflow: hidden; }
-        .ch-bar-fill { height: 100%; border-radius: 4px; background: var(--tg-theme-link-color, #2481cc); transition: width 0.5s; }
         .section-title { font-size: 15px; font-weight: 600; margin: 16px 0 8px; }
-        .achievement-item { display: inline-block; padding: 6px 12px; margin: 4px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); border-radius: 16px; font-size: 13px; }
 
         /* Top expenses */
         .top-item { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); }
@@ -271,7 +259,6 @@
     <div class="nav-menu-item" data-section="sec-budgets" onclick="goTo(this)"><span class="nav-menu-icon">📋</span><span class="nav-menu-label">Бюджеты</span></div>
     <div class="nav-menu-item" data-section="sec-goals" onclick="goTo(this)"><span class="nav-menu-icon">🎯</span><span class="nav-menu-label">Цели</span></div>
     <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-icon">🔄</span><span class="nav-menu-label">Подписки</span></div>
-    <div class="nav-menu-item" data-section="sec-challenges" onclick="goTo(this)"><span class="nav-menu-icon">🏆</span><span class="nav-menu-label">Челленджи</span></div>
     <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-icon">💱</span><span class="nav-menu-label">Валюты</span></div>
     <div class="nav-menu-item" data-section="sec-deposits" onclick="goTo(this)"><span class="nav-menu-icon">🏦</span><span class="nav-menu-label">Вклады</span></div>
 </div>
@@ -282,7 +269,7 @@
 </div>
 
 <!-- ═══ Analytics ═══ -->
-<div id="sec-analytics" class="section">
+<div id="sec-analytics" class="section active">
     <div class="section-header"><span class="section-header-icon">📊</span><span class="section-header-title">Аналитика</span></div>
     <div class="period-toggle">
         <div class="period-btn" data-period="day">День</div>
@@ -476,42 +463,6 @@
     <div id="subs-content"></div>
 </div>
 
-<!-- ═══ Challenges ═══ -->
-<div id="sec-challenges" class="section">
-    <div class="section-header"><span class="section-header-icon">🏆</span><span class="section-header-title">Челленджи</span></div>
-    <div class="card add-form">
-        <div class="card-title">Создать челлендж</div>
-        <div class="type-toggle">
-            <div class="type-btn active" data-type="daily_limit" onclick="selectChType(this)">Лимит/день</div>
-            <div class="type-btn" data-type="no_category" onclick="selectChType(this)">По категории</div>
-            <div class="type-btn" data-type="total_limit" onclick="selectChType(this)">Лимит/период</div>
-        </div>
-        <div class="form-row">
-            <input type="number" class="form-input" id="ch-target" placeholder="Лимит (руб.)" min="1">
-            <input type="number" class="form-input" id="ch-days" placeholder="Дней" min="1" value="7" style="max-width:80px">
-        </div>
-        <div class="form-row" id="ch-cat-row" style="display:none">
-            <select class="form-select" id="ch-cat" style="width:100%">
-                <option value="Продукты">Продукты</option>
-                <option value="Еда и напитки">Еда и напитки</option>
-                <option value="Транспорт">Транспорт</option>
-                <option value="Развлечения">Развлечения</option>
-                <option value="Коммунальные услуги">Коммунальные</option>
-                <option value="Здоровье">Здоровье</option>
-                <option value="Одежда">Одежда</option>
-                <option value="Образование">Образование</option>
-                <option value="Подписки">Подписки</option>
-                <option value="Красота и уход">Красота</option>
-                <option value="Другое">Другое</option>
-            </select>
-        </div>
-        <button class="form-btn" id="ch-btn" onclick="addChallenge()">Создать челлендж</button>
-        <div id="ch-msg"></div>
-    </div>
-    <div class="loading" id="ch-loading"><div class="spinner"></div>Загрузка...</div>
-    <div id="ch-content"></div>
-</div>
-
 <!-- ═══ Converter ═══ -->
 <div id="sec-converter" class="section">
     <div class="section-header"><span class="section-header-icon">💱</span><span class="section-header-title">Валюты</span></div>
@@ -521,25 +472,27 @@
 
 <!-- ═══ Deposits ═══ -->
 <div id="sec-deposits" class="section">
-    <div class="section-header"><span class="section-header-icon">🏦</span><span class="section-header-title">Калькулятор вкладов</span></div>
+    <div class="section-header"><span class="section-header-icon">🏦</span><span class="section-header-title">Портфель вкладов</span></div>
+    <div id="dep-portfolio"></div>
     <div class="card add-form">
-        <div class="card-title">Параметры вклада</div>
+        <div class="card-title">Добавить вклад</div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="dep-bank" placeholder="Банк (Сбер, Тинькофф...)">
+        </div>
         <div class="form-row">
             <input type="number" class="form-input" id="dep-amount" placeholder="Сумма вклада" min="1">
         </div>
         <div class="form-row">
-            <input type="number" class="form-input" id="dep-rate" placeholder="Ставка % годовых" min="0.1" step="0.1">
+            <input type="number" class="form-input" id="dep-rate" placeholder="Ставка %" min="0.1" step="0.1">
             <input type="number" class="form-input" id="dep-months" placeholder="Срок (мес.)" min="1" max="360" style="max-width:120px">
         </div>
         <div class="form-row" style="align-items:center;gap:10px">
             <label style="font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer">
-                <input type="checkbox" id="dep-cap" style="width:18px;height:18px"> Капитализация (ежемесячная)
+                <input type="checkbox" id="dep-cap" style="width:18px;height:18px"> Капитализация
             </label>
         </div>
-        <button class="form-btn" onclick="calcDeposit()">Рассчитать</button>
+        <button class="form-btn" onclick="calcAndSaveDeposit()" style="background:#34c759">Рассчитать и добавить</button>
     </div>
-    <div id="dep-result"></div>
-    <div id="dep-list"></div>
 </div>
 
 <script>
@@ -566,53 +519,26 @@ function goTo(el) {
     document.querySelectorAll(".nav-menu-item").forEach(i => i.classList.remove("active"));
     el.classList.add("active");
     closeNav();
+    // Hide all sections, show selected
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
     const sec = document.getElementById(secId);
     if (sec) {
-        sec.scrollIntoView({ behavior: "smooth", block: "start" });
-        // lazy load if needed
+        sec.classList.add("active");
+        window.scrollTo(0, 0);
         lazyLoad(secId);
     }
 }
 
-// Track scroll position to highlight current section in menu
-const sections = ["sec-analytics","sec-transactions","sec-budgets","sec-goals","sec-subscriptions","sec-challenges","sec-converter","sec-deposits"];
-let scrollTicking = false;
-window.addEventListener("scroll", () => {
-    if (!scrollTicking) {
-        requestAnimationFrame(() => { updateActiveNav(); scrollTicking = false; });
-        scrollTicking = true;
-    }
-}, { passive: true });
-
-function updateActiveNav() {
-    const scrollY = window.scrollY + 80;
-    let current = sections[0];
-    for (const id of sections) {
-        const el = document.getElementById(id);
-        if (el && el.offsetTop <= scrollY) current = id;
-    }
-    document.querySelectorAll(".nav-menu-item").forEach(item => {
-        item.classList.toggle("active", item.dataset.section === current);
-    });
-}
-
-// ─── Lazy loading on scroll (IntersectionObserver) ───────
+// ─── Lazy loading on demand ──────────────────────────────
+const sections = ["sec-analytics","sec-transactions","sec-budgets","sec-goals","sec-subscriptions","sec-converter","sec-deposits"];
 const loaded = {};
 function lazyLoad(secId) {
     if (secId === "sec-transactions" && !loaded.tx) loadTransactions();
     if (secId === "sec-budgets" && !loaded.budgets) loadBudgets();
     if (secId === "sec-goals" && !loaded.goals) loadGoals();
     if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
-    if (secId === "sec-challenges" && !loaded.ch) loadChallenges();
     if (secId === "sec-converter" && !loaded.conv) loadConverter();
 }
-
-const observer = new IntersectionObserver((entries) => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting) lazyLoad(entry.target.id);
-    });
-}, { rootMargin: "200px" });
-sections.forEach(id => { const el = document.getElementById(id); if (el) observer.observe(el); });
 
 async function api(path, opts) {
     const res = await fetch(path, { headers: API_HEADERS, ...opts });
@@ -885,20 +811,6 @@ async function deleteSub(name) {
     } catch (e) { alert("Ошибка удаления"); }
 }
 
-// ─── Challenges ──────────────────────────────────────────
-async function loadChallenges() {
-    try {
-        const data = await api("/api/challenges"); loaded.ch = true;
-        document.getElementById("ch-loading").style.display = "none";
-        const tn = { daily_limit:"Лимит/день", no_category:"Без категории", total_limit:"Лимит за период" };
-        let h = `<div class="card points-card"><div class="points-value">${data.total_points||0}</div><div class="points-label">очков</div></div>`;
-        if(data.active.length){h+='<div class="section-title">Активные</div>';h+=data.active.map(ch=>{const p=Math.min(Math.max(ch.progress_pct,0),100);let bc="#2481cc";if(p>=80)bc="#34c759";else if(p<30)bc="#ff3b30";return`<div class="card challenge-card"><div class="ch-header"><span class="ch-name">${tn[ch.type]||ch.type}</span><span class="ch-days">${ch.days_left} дн.</span></div><div class="ch-detail">${escHtml(ch.detail)}</div><div class="ch-bar-bg"><div class="ch-bar-fill" style="width:${p}%;background:${bc}"></div></div></div>`;}).join("");}
-        else{h+='<div class="empty" style="padding:20px">Нет активных челленджей</div>';}
-        if(data.achievements.length){h+='<div class="section-title">Достижения</div>';h+=data.achievements.map(a=>`<span class="achievement-item">${escHtml(a.name)} (+${a.points})</span>`).join("");}
-        document.getElementById("ch-content").innerHTML = h;
-    } catch(e){document.getElementById("ch-loading").innerHTML='<div class="empty">Ошибка: '+e.message+'</div>';}
-}
-
 // ─── Converter ───────────────────────────────────────────
 let allRates = {};
 async function loadConverter() {
@@ -1002,34 +914,6 @@ async function addSubscription() {
     btn.disabled = false; btn.textContent = "Добавить подписку";
 }
 
-// ─── Challenge type toggle ───────────────────────────────
-let selectedChType = "daily_limit";
-function selectChType(el) {
-    document.querySelectorAll(".type-btn").forEach(b => b.classList.remove("active"));
-    el.classList.add("active");
-    selectedChType = el.dataset.type;
-    document.getElementById("ch-cat-row").style.display = selectedChType === "no_category" ? "flex" : "none";
-}
-
-// ─── Add Challenge ───────────────────────────────────────
-async function addChallenge() {
-    const target = document.getElementById("ch-target").value;
-    const days = document.getElementById("ch-days").value || 7;
-    const category = selectedChType === "no_category" ? document.getElementById("ch-cat").value : null;
-    const msgEl = document.getElementById("ch-msg");
-    const btn = document.getElementById("ch-btn");
-    if (!target) { msgEl.innerHTML = '<div class="form-msg err">Укажите лимит</div>'; return; }
-    btn.disabled = true; btn.textContent = "Создаю...";
-    try {
-        await fetch("/api/challenges", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ type: selectedChType, target_value: parseFloat(target), category, duration_days: parseInt(days) }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-        const tn = { daily_limit: "Лимит/день", no_category: "Без категории", total_limit: "Лимит за период" };
-        msgEl.innerHTML = '<div class="form-msg ok">✓ "' + tn[selectedChType] + '" создан</div>';
-        document.getElementById("ch-target").value = ""; loaded.ch = false; loadChallenges();
-        setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
-    } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
-    btn.disabled = false; btn.textContent = "Создать челлендж";
-}
-
 // ─── Add Goal ────────────────────────────────────────────
 async function addGoal() {
     const name = document.getElementById("goal-name").value.trim();
@@ -1086,56 +970,56 @@ async function addIncome() {
     btn.disabled = false; btn.textContent = "Записать доход";
 }
 
-// ─── Deposit Calculator ──────────────────────────────────
+// ─── Deposit Portfolio ───────────────────────────────────
 let savedDeposits = JSON.parse(localStorage.getItem("deposits") || "[]");
 
-function renderSavedDeposits() {
-    if (!savedDeposits.length) { document.getElementById("dep-list").innerHTML = ""; return; }
-    let totalDaily = 0;
+function renderPortfolio() {
+    const el = document.getElementById("dep-portfolio");
+    if (!savedDeposits.length) { el.innerHTML = '<div class="card empty">Добавьте вклады для расчёта общего дохода</div>'; return; }
+    let totalDaily = 0, totalMonthly = 0, totalAmount = 0, totalInterest = 0;
+    savedDeposits.forEach(d => { totalDaily += d.dailyIncome; totalMonthly += d.monthlyIncome; totalAmount += d.amount; totalInterest += d.totalInterest; });
     const items = savedDeposits.map((d, i) => {
-        totalDaily += d.dailyIncome;
-        return `<div class="dep-saved-item"><div><b>${fmt(d.amount)} руб.</b> · ${d.rate}% · ${d.months} мес.${d.cap ? " · капит." : ""}</div><div style="text-align:right"><div style="font-weight:600;color:#34c759">+${d.dailyIncome.toFixed(2)} руб./день</div><button class="act-btn act-btn-del" onclick="removeDeposit(${i})" style="margin-top:4px">✕</button></div></div>`;
+        return `<div class="dep-saved-item"><div><b>${escHtml(d.bank || "Вклад")}</b><div style="font-size:12px;color:var(--tg-theme-hint-color,#999);margin-top:2px">${fmt(d.amount)} руб. · ${d.rate}% · ${d.months} мес.${d.cap ? " · капит." : ""}</div></div><div style="text-align:right"><div style="font-weight:600;color:#34c759">+${d.dailyIncome.toFixed(2)}/день</div><div style="font-size:12px;color:var(--tg-theme-hint-color,#999)">+${fmt(d.monthlyIncome)}/мес.</div><button class="act-btn act-btn-del" onclick="removeDeposit(${i})" style="margin-top:4px">✕</button></div></div>`;
     }).join("");
-    document.getElementById("dep-list").innerHTML = `<div class="card"><div class="card-title">Мои вклады</div><div class="dep-saved-item" style="font-weight:700;border-bottom:2px solid var(--tg-theme-hint-color,#ccc)"><span>Итого доход в день</span><span style="color:#34c759">+${totalDaily.toFixed(2)} руб.</span></div>${items}</div>`;
+    el.innerHTML = `<div class="card"><div class="dep-result-grid"><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${totalDaily.toFixed(2)}</div><div class="dep-stat-label">руб./день</div></div><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${fmt(totalMonthly)}</div><div class="dep-stat-label">руб./мес.</div></div><div class="card dep-stat"><div class="dep-stat-value">${fmt(totalAmount)}</div><div class="dep-stat-label">вложено</div></div><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${fmt(totalInterest)}</div><div class="dep-stat-label">общий доход</div></div></div></div><div class="card"><div class="card-title">Вклады (${savedDeposits.length})</div>${items}</div>`;
 }
 
 function removeDeposit(idx) {
     savedDeposits.splice(idx, 1);
     localStorage.setItem("deposits", JSON.stringify(savedDeposits));
-    renderSavedDeposits();
+    renderPortfolio();
 }
 
-function calcDeposit() {
+function calcAndSaveDeposit() {
+    const bank = document.getElementById("dep-bank").value.trim() || "Вклад";
     const amount = parseFloat(document.getElementById("dep-amount").value);
     const rate = parseFloat(document.getElementById("dep-rate").value);
     const months = parseInt(document.getElementById("dep-months").value);
     const cap = document.getElementById("dep-cap").checked;
-    if (!amount || !rate || !months) { alert("Заполните все поля"); return; }
+    if (!amount || !rate || !months) { alert("Заполните сумму, ставку и срок"); return; }
 
-    const monthlyRate = rate / 100 / 12;
-    let finalAmount, totalInterest;
-
+    let finalAmount;
     if (cap) {
-        finalAmount = amount * Math.pow(1 + monthlyRate, months);
+        finalAmount = amount * Math.pow(1 + rate / 100 / 12, months);
     } else {
         finalAmount = amount + (amount * rate / 100 / 365 * months * 30);
     }
-    totalInterest = finalAmount - amount;
+    const totalInterest = finalAmount - amount;
     const totalDays = months * 30;
     const dailyIncome = totalInterest / totalDays;
     const monthlyIncome = totalInterest / months;
 
-    document.getElementById("dep-result").innerHTML = `<div class="card"><div class="dep-result-grid"><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${fmt(totalInterest)} руб.</div><div class="dep-stat-label">Доход за ${months} мес.</div></div><div class="card dep-stat"><div class="dep-stat-value">${fmt(finalAmount)} руб.</div><div class="dep-stat-label">Итого на конец</div></div><div class="card dep-stat"><div class="dep-stat-value">+${dailyIncome.toFixed(2)}</div><div class="dep-stat-label">руб./день</div></div><div class="card dep-stat"><div class="dep-stat-value">+${fmt(monthlyIncome)}</div><div class="dep-stat-label">руб./мес.</div></div></div><button class="form-btn" onclick="saveDeposit(${amount},${rate},${months},${cap},${dailyIncome})" style="background:#34c759">Сохранить вклад</button></div>`;
-}
-
-function saveDeposit(amount, rate, months, cap, dailyIncome) {
-    savedDeposits.push({ amount, rate, months, cap, dailyIncome });
+    savedDeposits.push({ bank, amount, rate, months, cap, dailyIncome, monthlyIncome, totalInterest });
     localStorage.setItem("deposits", JSON.stringify(savedDeposits));
-    renderSavedDeposits();
+    document.getElementById("dep-bank").value = "";
+    document.getElementById("dep-amount").value = "";
+    document.getElementById("dep-rate").value = "";
+    document.getElementById("dep-months").value = "";
+    document.getElementById("dep-cap").checked = false;
+    renderPortfolio();
 }
 
-// Init deposits list on page load
-renderSavedDeposits();
+renderPortfolio();
 
 // ─── Export CSV ──────────────────────────────────────────
 function downloadCSV() {
