@@ -159,6 +159,25 @@
         .conv-btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
         .conv-result { text-align: center; font-size: 20px; font-weight: 700; margin-top: 16px; padding: 16px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); border-radius: 12px; }
 
+        /* Forms */
+        .add-form { margin-bottom: 16px; }
+        .add-form .card-title { margin-bottom: 10px; }
+        .form-row { display: flex; gap: 8px; margin-bottom: 8px; }
+        .form-input { flex: 1; padding: 10px 12px; border-radius: 8px; font-size: 14px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); }
+        .form-input::placeholder { color: var(--tg-theme-hint-color, #999); }
+        .form-select { padding: 10px 8px; border-radius: 8px; font-size: 13px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); min-width: 100px; }
+        .form-btn { width: 100%; padding: 11px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); transition: opacity 0.2s; }
+        .form-btn:active { opacity: 0.7; }
+        .form-btn:disabled { opacity: 0.5; cursor: default; }
+        .form-msg { text-align: center; font-size: 13px; margin-top: 6px; padding: 6px; border-radius: 6px; }
+        .form-msg.ok { color: #34c759; background: rgba(52,199,89,.1); }
+        .form-msg.err { color: #ff3b30; background: rgba(255,59,48,.1); }
+        .export-btn { display: block; width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); margin-top: 12px; text-align: center; transition: opacity 0.2s; }
+        .export-btn:active { opacity: 0.7; }
+        .type-toggle { display: flex; gap: 6px; margin-bottom: 10px; }
+        .type-btn { flex: 1; padding: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); border-radius: 8px; background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; font-weight: 500; text-align: center; cursor: pointer; transition: all 0.2s; }
+        .type-btn.active { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); border-color: transparent; }
+
         .loading { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
         .spinner { width: 32px; height: 32px; border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0); border-top-color: var(--tg-theme-link-color, #2481cc); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -183,6 +202,38 @@
 
 <!-- Analytics Tab (День/Неделя/Месяц) -->
 <div id="tab-analytics" class="tab-content active">
+    <div class="card add-form">
+        <div class="card-title">Быстрая запись расхода</div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="exp-desc" placeholder="Описание (кофе, такси...)">
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="exp-amount" placeholder="Сумма" min="1" step="1">
+            <select class="form-select" id="exp-cat">
+                <option value="Продукты">Продукты</option>
+                <option value="Еда и напитки">Еда и напитки</option>
+                <option value="Транспорт">Транспорт</option>
+                <option value="Развлечения">Развлечения</option>
+                <option value="Коммунальные услуги">Коммунальные</option>
+                <option value="Здоровье">Здоровье</option>
+                <option value="Одежда">Одежда</option>
+                <option value="Образование">Образование</option>
+                <option value="Подписки">Подписки</option>
+                <option value="Красота и уход">Красота</option>
+                <option value="Дом и ремонт">Дом</option>
+                <option value="Дети">Дети</option>
+                <option value="Путешествия">Путешествия</option>
+                <option value="Подарки">Подарки</option>
+                <option value="Домашние животные">Животные</option>
+                <option value="Техника и электроника">Техника</option>
+                <option value="Переводы и комиссии">Переводы</option>
+                <option value="Алкоголь">Алкоголь</option>
+                <option value="Другое">Другое</option>
+            </select>
+        </div>
+        <button class="form-btn" id="exp-btn" onclick="addExpense()">Добавить</button>
+        <div id="exp-msg"></div>
+    </div>
     <div class="period-toggle">
         <div class="period-btn" data-period="day">День</div>
         <div class="period-btn" data-period="week">Неделя</div>
@@ -225,6 +276,7 @@
 <div id="tab-transactions" class="tab-content">
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
+    <button class="export-btn" id="csv-btn" onclick="downloadCSV()">📥 Скачать CSV</button>
 </div>
 
 <!-- Budgets -->
@@ -241,6 +293,25 @@
 
 <!-- Subscriptions -->
 <div id="tab-subscriptions" class="tab-content">
+    <div class="card add-form">
+        <div class="card-title">Добавить подписку / платёж</div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="sub-name" placeholder="Название (Netflix, ЖКХ...)">
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="sub-amount" placeholder="Сумма" min="1" step="1">
+            <select class="form-select" id="sub-freq">
+                <option value="monthly">Мес.</option>
+                <option value="yearly">Год</option>
+                <option value="weekly">Нед.</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <input type="date" class="form-input" id="sub-date" placeholder="Дата платежа">
+        </div>
+        <button class="form-btn" id="sub-btn" onclick="addSubscription()">Добавить подписку</button>
+        <div id="sub-msg"></div>
+    </div>
     <div class="loading" id="subs-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="subs-content"></div>
 </div>
@@ -253,6 +324,35 @@
 
 <!-- Challenges -->
 <div id="tab-challenges" class="tab-content">
+    <div class="card add-form">
+        <div class="card-title">Создать челлендж</div>
+        <div class="type-toggle">
+            <div class="type-btn active" data-type="daily_limit" onclick="selectChType(this)">Лимит/день</div>
+            <div class="type-btn" data-type="no_category" onclick="selectChType(this)">Без категории</div>
+            <div class="type-btn" data-type="total_limit" onclick="selectChType(this)">Лимит за период</div>
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="ch-target" placeholder="Лимит (руб.)" min="1">
+            <input type="number" class="form-input" id="ch-days" placeholder="Дней" min="1" value="7" style="max-width:80px">
+        </div>
+        <div class="form-row" id="ch-cat-row" style="display:none">
+            <select class="form-select" id="ch-cat" style="width:100%">
+                <option value="Продукты">Продукты</option>
+                <option value="Еда и напитки">Еда и напитки</option>
+                <option value="Транспорт">Транспорт</option>
+                <option value="Развлечения">Развлечения</option>
+                <option value="Коммунальные услуги">Коммунальные</option>
+                <option value="Здоровье">Здоровье</option>
+                <option value="Одежда">Одежда</option>
+                <option value="Образование">Образование</option>
+                <option value="Подписки">Подписки</option>
+                <option value="Красота и уход">Красота</option>
+                <option value="Другое">Другое</option>
+            </select>
+        </div>
+        <button class="form-btn" id="ch-btn" onclick="addChallenge()">Создать челлендж</button>
+        <div id="ch-msg"></div>
+    </div>
     <div class="loading" id="ch-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="ch-content"></div>
 </div>
@@ -576,6 +676,104 @@ async function doConvert() {
     const a=document.getElementById("conv-amount").value,f=document.getElementById("conv-from").value,t=document.getElementById("conv-to").value,r=document.getElementById("conv-result");
     r.innerHTML='<div class="loading"><div class="spinner"></div></div>';
     try{const d=await api(`/api/convert?amount=${a}&from=${f}&to=${t}`);r.innerHTML=`<div class="conv-result">${fmt(d.amount)} ${d.from} = ${d.result.toLocaleString("ru-RU",{minimumFractionDigits:2})} ${d.to}</div>`;}catch(e){r.innerHTML='<div class="empty">Ошибка</div>';}
+}
+
+// ─── Add Expense ─────────────────────────────────────────
+async function addExpense() {
+    const desc = document.getElementById("exp-desc").value.trim();
+    const amount = document.getElementById("exp-amount").value;
+    const category = document.getElementById("exp-cat").value;
+    const msgEl = document.getElementById("exp-msg");
+    const btn = document.getElementById("exp-btn");
+    if (!desc || !amount) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание и сумму</div>'; return; }
+    btn.disabled = true; btn.textContent = "Сохраняю...";
+    try {
+        await fetch("/api/transactions", {
+            method: "POST",
+            headers: { ...API_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ description: desc, amount: parseFloat(amount), category })
+        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msgEl.innerHTML = '<div class="form-msg ok">✓ Записано: ' + escHtml(desc) + ' — ' + fmt(parseFloat(amount)) + ' руб.</div>';
+        document.getElementById("exp-desc").value = "";
+        document.getElementById("exp-amount").value = "";
+        loaded.tx = false;
+        setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
+        loadAnalytics(currentPeriod);
+    } catch (e) {
+        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
+    }
+    btn.disabled = false; btn.textContent = "Добавить";
+}
+
+// ─── Add Subscription ────────────────────────────────────
+async function addSubscription() {
+    const name = document.getElementById("sub-name").value.trim();
+    const amount = document.getElementById("sub-amount").value;
+    const frequency = document.getElementById("sub-freq").value;
+    const next_payment = document.getElementById("sub-date").value || null;
+    const msgEl = document.getElementById("sub-msg");
+    const btn = document.getElementById("sub-btn");
+    if (!name || !amount) { msgEl.innerHTML = '<div class="form-msg err">Заполните название и сумму</div>'; return; }
+    btn.disabled = true; btn.textContent = "Сохраняю...";
+    try {
+        await fetch("/api/subscriptions", {
+            method: "POST",
+            headers: { ...API_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ name, amount: parseFloat(amount), frequency, next_payment })
+        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msgEl.innerHTML = '<div class="form-msg ok">✓ Подписка "' + escHtml(name) + '" добавлена</div>';
+        document.getElementById("sub-name").value = "";
+        document.getElementById("sub-amount").value = "";
+        document.getElementById("sub-date").value = "";
+        loaded.subs = false;
+        loadSubscriptions();
+        setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
+    } catch (e) {
+        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
+    }
+    btn.disabled = false; btn.textContent = "Добавить подписку";
+}
+
+// ─── Challenge type toggle ───────────────────────────────
+let selectedChType = "daily_limit";
+function selectChType(el) {
+    document.querySelectorAll(".type-btn").forEach(b => b.classList.remove("active"));
+    el.classList.add("active");
+    selectedChType = el.dataset.type;
+    document.getElementById("ch-cat-row").style.display = selectedChType === "no_category" ? "flex" : "none";
+}
+
+// ─── Add Challenge ───────────────────────────────────────
+async function addChallenge() {
+    const target = document.getElementById("ch-target").value;
+    const days = document.getElementById("ch-days").value || 7;
+    const category = selectedChType === "no_category" ? document.getElementById("ch-cat").value : null;
+    const msgEl = document.getElementById("ch-msg");
+    const btn = document.getElementById("ch-btn");
+    if (!target) { msgEl.innerHTML = '<div class="form-msg err">Укажите лимит</div>'; return; }
+    btn.disabled = true; btn.textContent = "Создаю...";
+    try {
+        await fetch("/api/challenges", {
+            method: "POST",
+            headers: { ...API_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ type: selectedChType, target_value: parseFloat(target), category, duration_days: parseInt(days) })
+        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        const tn = { daily_limit: "Лимит/день", no_category: "Без категории", total_limit: "Лимит за период" };
+        msgEl.innerHTML = '<div class="form-msg ok">✓ Челлендж "' + tn[selectedChType] + '" создан</div>';
+        document.getElementById("ch-target").value = "";
+        loaded.ch = false;
+        loadChallenges();
+        setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
+    } catch (e) {
+        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
+    }
+    btn.disabled = false; btn.textContent = "Создать челлендж";
+}
+
+// ─── Export CSV ──────────────────────────────────────────
+function downloadCSV() {
+    const url = "/api/export?" + new URLSearchParams({ _auth: INIT_DATA }).toString();
+    window.open(url, "_blank");
 }
 
 // Start

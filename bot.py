@@ -85,9 +85,11 @@ async def cmd_start(message: Message):
 @router.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "<b>Основные:</b>\n"
+        "<b>📊 Mini App (аналитика, подписки, челленджи и др.):</b>\n"
+        "/analytics — открыть Mini App\n\n"
+        "<b>Запись:</b>\n"
         "Напиши трату текстом или голосовым\n"
-        "/analytics — открыть аналитику (Mini App)\n"
+        "/income 50000 Зарплата — записать доход\n"
         "/categories — категории\n\n"
         "<b>Управление:</b>\n"
         "/edit &lt;ID&gt; сумма 500 — изменить сумму\n"
@@ -96,11 +98,8 @@ async def cmd_help(message: Message):
         "<b>Бюджет:</b>\n"
         "/budget Продукты 15000 — лимит на месяц\n"
         "/budget — показать все бюджеты\n"
-        "/budget_del Продукты — удалить лимит\n\n"
-        "<b>Доходы:</b>\n"
-        "/income 50000 Зарплата — записать доход\n"
-        "/balance — баланс (доходы - расходы)\n"
-        "/export — скачать CSV\n\n"
+        "/budget_del Продукты — удалить лимит\n"
+        "/balance — баланс (доходы - расходы)\n\n"
         "<b>Цели:</b>\n"
         "/goal Отпуск 100000 — создать цель\n"
         "/goals — мои цели\n"
@@ -114,7 +113,10 @@ async def cmd_help(message: Message):
         "/calendar — календарь расходов\n"
         "/challenge — создать челлендж\n"
         "/challenges — мои челленджи\n"
-        "/convert 100 USD — конвертер валют",
+        "/convert 100 USD — конвертер валют\n"
+        "/export — скачать CSV\n\n"
+        "💡 <i>Расходы, подписки, челленджи и CSV — "
+        "также доступны в Mini App (/analytics)</i>",
         parse_mode="HTML",
     )
 
@@ -1338,21 +1340,11 @@ async def main():
         BotCommand(command="budget", description="Бюджеты"),
         BotCommand(command="balance", description="Баланс"),
         BotCommand(command="income", description="Записать доход"),
-        BotCommand(command="export", description="Экспорт CSV"),
-        BotCommand(command="categories", description="Категории"),
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
-        BotCommand(command="goal", description="Создать цель"),
-        BotCommand(command="goals", description="Мои цели"),
-        BotCommand(command="sub", description="Добавить подписку"),
-        BotCommand(command="subs", description="Мои подписки"),
-        BotCommand(command="calendar", description="Календарь расходов"),
-        BotCommand(command="challenge", description="Создать челлендж"),
-        BotCommand(command="challenges", description="Мои челленджи"),
-        BotCommand(command="convert", description="Конвертер валют"),
     ]
     if WEBAPP_URL:
-        commands.insert(2, BotCommand(command="analytics", description="Открыть аналитику"))
+        commands.insert(2, BotCommand(command="analytics", description="📊 Открыть Mini App"))
     await bot.set_my_commands(commands)
 
     dp = Dispatcher()

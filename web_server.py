@@ -24,6 +24,9 @@ from database import (
     get_completed_challenges,
     get_achievements,
     get_total_points,
+    add_transaction,
+    add_subscription,
+    create_challenge,
 )
 from analytics import (
     get_summary_this_month,
@@ -61,6 +64,11 @@ async def auth_middleware(request, handler):
     """Проверять initData для всех /api/* запросов."""
     if request.path.startswith("/api/"):
         auth = request.headers.get("Authorization", "")
+        # Для GET-загрузок (CSV) — поддержка auth через query-параметр
+        if not auth.startswith("tma "):
+            qa = request.query.get("_auth", "")
+            if qa:
+                auth = "tma " + qa
         if not auth.startswith("tma "):
             return _json_response({"error": "Unauthorized"}, 401)
 
@@ -481,6 +489,133 @@ async def handle_convert(request):
     })
 
 
+# ─── Add transaction (POST) ──────────────────────────────
+
+
+async def handle_add_transaction(request):
+    """Записать расход: POST /api/transactions {description, amount, category}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    description = body.get("description", "").strip()
+    amount = body.get("amount")
+    category = body.get("category", "").strip()
+
+    if not description or not amount or not category:
+        return _json_response({"error": "description, amount and category required"}, 400)
+
+    try:
+        amount = float(amount)
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid amount"}, 400)
+
+    if amount <= 0:
+        return _json_response({"error": "amount must be positive"}, 400)
+
+    tx_id = await asyncio.to_thread(
+        add_transaction, description, amount, category, "", uid
+    )
+    return _json_response({"ok": True, "id": tx_id})
+
+
+# ─── Add subscription (POST) ────────────────────────────
+
+
+async def handle_add_subscription(request):
+    """Создать подписку: POST /api/subscriptions {name, amount, frequency?, next_payment?}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    name = body.get("name", "").strip()
+    amount = body.get("amount")
+
+    if not name or not amount:
+        return _json_response({"error": "name and amount required"}, 400)
+
+    try:
+        amount = float(amount)
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid amount"}, 400)
+
+    frequency = body.get("frequency", "monthly").strip()
+    next_payment = body.get("next_payment") or None
+
+    sub_id = await asyncio.to_thread(
+        add_subscription, uid, name, amount, frequency, next_payment
+    )
+    return _json_response({"ok": True, "id": sub_id})
+
+
+# ─── Add challenge (POST) ───────────────────────────────
+
+
+async def handle_add_challenge(request):
+    """Создать челлендж: POST /api/challenges {type, target_value, category?, duration_days?}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    ch_type = body.get("type", "").strip()
+    target_value = body.get("target_value")
+
+    if not ch_type or not target_value:
+        return _json_response({"error": "type and target_value required"}, 400)
+
+    try:
+        target_value = float(target_value)
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid target_value"}, 400)
+
+    category = body.get("category") or None
+    duration_days = int(body.get("duration_days", 7))
+
+    ch_id = await asyncio.to_thread(
+        create_challenge, uid, ch_type, target_value, category, duration_days
+    )
+    return _json_response({"ok": True, "id": ch_id})
+
+
+# ─── Export CSV (GET) ────────────────────────────────────
+
+
+async def handle_export_csv(request):
+    """Скачать CSV: GET /api/export."""
+    uid = request["user_id"]
+    txns = await asyncio.to_thread(get_all_transactions, uid)
+
+    # BOM для корректного открытия в Excel
+    import io, csv
+    buf = io.StringIO()
+    buf.write("\ufeff")
+    writer = csv.writer(buf)
+    writer.writerow(["Дата", "Описание", "Сумма", "Категория"])
+    for t in txns:
+        writer.writerow([
+            t.get("created_at", ""),
+            t.get("raw_description", ""),
+            t.get("amount", ""),
+            t.get("category", ""),
+        ])
+
+    body = buf.getvalue()
+    return web.Response(
+        text=body,
+        content_type="text/csv",
+        charset="utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="expenses.csv"',
+        },
+    )
+
+
 # ─── App factory ──────────────────────────────────────────
 
 
@@ -507,6 +642,10 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_get("/api/challenges", handle_challenges)
     app.router.add_get("/api/rates", handle_rates)
     app.router.add_get("/api/convert", handle_convert)
+    app.router.add_post("/api/transactions", handle_add_transaction)
+    app.router.add_post("/api/subscriptions", handle_add_subscription)
+    app.router.add_post("/api/challenges", handle_add_challenge)
+    app.router.add_get("/api/export", handle_export_csv)
 
     return app
 
