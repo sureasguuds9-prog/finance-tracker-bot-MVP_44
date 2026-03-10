@@ -510,7 +510,7 @@ async def handle_convert(request):
 
 
 async def handle_add_transaction(request):
-    """Записать расход: POST /api/transactions {description, amount, category}."""
+    """Записать расход/доход: POST /api/transactions {description, amount, category, is_income?}."""
     uid = request["user_id"]
     try:
         body = await request.json()
@@ -520,6 +520,7 @@ async def handle_add_transaction(request):
     description = body.get("description", "").strip()
     amount = body.get("amount")
     category = body.get("category", "").strip()
+    is_income = body.get("is_income", False)
 
     if not description or not amount or not category:
         return _json_response({"error": "description, amount and category required"}, 400)
@@ -529,8 +530,12 @@ async def handle_add_transaction(request):
     except (ValueError, TypeError):
         return _json_response({"error": "invalid amount"}, 400)
 
-    if amount <= 0:
-        return _json_response({"error": "amount must be positive"}, 400)
+    if amount == 0:
+        return _json_response({"error": "amount must not be zero"}, 400)
+
+    # Доход — отрицательная сумма
+    if is_income and amount > 0:
+        amount = -amount
 
     tx_id = await asyncio.to_thread(
         add_transaction, description, amount, category, "", uid

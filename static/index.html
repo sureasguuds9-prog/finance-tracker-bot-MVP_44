@@ -241,6 +241,14 @@
         .tip-item { padding: 10px 14px; margin-bottom: 8px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); font-size: 14px; line-height: 1.4; }
         /* Trend chart */
         .trend-chart-container { position: relative; height: 200px; margin: 12px 0; }
+        /* Deposit result */
+        .dep-result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+        .dep-stat { text-align: center; }
+        .dep-stat-value { font-size: 20px; font-weight: 700; }
+        .dep-stat-label { font-size: 12px; color: var(--tg-theme-hint-color, #999); margin-top: 2px; }
+        .dep-saved-item { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); font-size: 13px; }
+        .dep-saved-item:last-child { border-bottom: none; }
+        .goal-savings { font-size: 12px; color: var(--tg-theme-link-color, #2481cc); margin-top: 4px; }
 
         .loading { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
         .spinner { width: 32px; height: 32px; border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0); border-top-color: var(--tg-theme-link-color, #2481cc); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
@@ -265,6 +273,7 @@
     <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-icon">🔄</span><span class="nav-menu-label">Подписки</span></div>
     <div class="nav-menu-item" data-section="sec-challenges" onclick="goTo(this)"><span class="nav-menu-icon">🏆</span><span class="nav-menu-label">Челленджи</span></div>
     <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-icon">💱</span><span class="nav-menu-label">Валюты</span></div>
+    <div class="nav-menu-item" data-section="sec-deposits" onclick="goTo(this)"><span class="nav-menu-icon">🏦</span><span class="nav-menu-label">Вклады</span></div>
 </div>
 
 <div class="header">
@@ -359,6 +368,26 @@
         </div>
         <button class="form-btn" id="exp-btn" onclick="addExpense()">Добавить</button>
         <div id="exp-msg"></div>
+    </div>
+    <div class="card add-form">
+        <div class="card-title">Записать доход</div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="inc-desc" placeholder="Описание (Зарплата, Фриланс...)">
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="inc-amount" placeholder="Сумма" min="1" step="1">
+            <select class="form-select" id="inc-cat">
+                <option value="Доход">Доход</option>
+                <option value="Зарплата">Зарплата</option>
+                <option value="Фриланс">Фриланс</option>
+                <option value="Подарок">Подарок</option>
+                <option value="Кэшбэк">Кэшбэк</option>
+                <option value="Инвестиции">Инвестиции</option>
+                <option value="Другое">Другое</option>
+            </select>
+        </div>
+        <button class="form-btn" id="inc-btn" onclick="addIncome()" style="background:#34c759">Записать доход</button>
+        <div id="inc-msg"></div>
     </div>
     <div class="filter-bar" id="tx-filters"></div>
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
@@ -490,6 +519,29 @@
     <div id="conv-content"></div>
 </div>
 
+<!-- ═══ Deposits ═══ -->
+<div id="sec-deposits" class="section">
+    <div class="section-header"><span class="section-header-icon">🏦</span><span class="section-header-title">Калькулятор вкладов</span></div>
+    <div class="card add-form">
+        <div class="card-title">Параметры вклада</div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="dep-amount" placeholder="Сумма вклада" min="1">
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="dep-rate" placeholder="Ставка % годовых" min="0.1" step="0.1">
+            <input type="number" class="form-input" id="dep-months" placeholder="Срок (мес.)" min="1" max="360" style="max-width:120px">
+        </div>
+        <div class="form-row" style="align-items:center;gap:10px">
+            <label style="font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer">
+                <input type="checkbox" id="dep-cap" style="width:18px;height:18px"> Капитализация (ежемесячная)
+            </label>
+        </div>
+        <button class="form-btn" onclick="calcDeposit()">Рассчитать</button>
+    </div>
+    <div id="dep-result"></div>
+    <div id="dep-list"></div>
+</div>
+
 <script>
 const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
 const INIT_DATA = tg.initData || "";
@@ -523,7 +575,7 @@ function goTo(el) {
 }
 
 // Track scroll position to highlight current section in menu
-const sections = ["sec-analytics","sec-transactions","sec-budgets","sec-goals","sec-subscriptions","sec-challenges","sec-converter"];
+const sections = ["sec-analytics","sec-transactions","sec-budgets","sec-goals","sec-subscriptions","sec-challenges","sec-converter","sec-deposits"];
 let scrollTicking = false;
 window.addEventListener("scroll", () => {
     if (!scrollTicking) {
@@ -686,7 +738,7 @@ function renderTxList() {
         const amt = isIncome ? ("+" + fmt(Math.abs(t.amount))) : fmt(t.amount);
         const desc = escHtml(t.raw_description.substring(0, 50));
         const cat = escHtml(t.category);
-        return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta"><span class="tx-tag">${cat}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, '${cat.replace(/'/g,"\\'")}')">↻</button></div></div>`;
+        return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta"><span class="tx-tag">${cat}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, '${cat.replace(/'/g,"\\'")}', ${isIncome})">↻</button></div></div>`;
     }).join("");
 }
 
@@ -700,9 +752,9 @@ async function loadTransactions() {
     } catch (e) { document.getElementById("tx-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
-async function repeatTx(desc, amount, category) {
+async function repeatTx(desc, amount, category, isIncome) {
     try {
-        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category, is_income: !!isIncome }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         loaded.tx = false; loadTransactions();
     } catch (e) { alert("Ошибка повтора"); }
 }
@@ -739,7 +791,18 @@ async function loadGoals() {
             const pct = Math.min(g.percent, 100);
             const nm = escHtml(g.name);
             const info2 = g.deadline ? "Дедлайн: " + new Date(g.deadline).toLocaleDateString("ru-RU") : (g.forecast ? "Прогноз: " + new Date(g.forecast).toLocaleDateString("ru-RU") : "Осталось: " + fmt(g.remaining) + " руб.");
-            return `<div class="card goal-card"><div class="goal-name">${nm}</div><div class="goal-info">${fmt(g.saved_amount)} / ${fmt(g.target_amount)} руб.</div><div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%"></div></div><div class="goal-footer"><span>${g.percent.toFixed(1)}%</span><span>${info2}</span></div><div class="topup-row"><input type="number" class="inline-input" id="topup-${i}" placeholder="Сумма"><button class="act-btn act-btn-green" onclick="topupGoal('${nm.replace(/'/g,"\\'")}', ${i})">Пополнить</button><button class="act-btn act-btn-del" onclick="deleteGoal('${nm.replace(/'/g,"\\'")}')">Удалить</button></div></div>`;
+            // Calculate savings plan if deadline exists
+            let savingsPlan = "";
+            if (g.deadline && g.remaining > 0) {
+                const daysLeft = Math.max(1, Math.ceil((new Date(g.deadline) - new Date()) / 86400000));
+                const perDay = g.remaining / daysLeft;
+                const perMonth = g.remaining / Math.max(1, daysLeft / 30);
+                savingsPlan = `<div class="goal-savings">Нужно: ${fmt(perDay)} руб./день или ${fmt(perMonth)} руб./мес.</div>`;
+            } else if (g.remaining > 0) {
+                // No deadline — show for common periods
+                savingsPlan = `<div class="goal-savings">По ${fmt(g.remaining / 3)} руб./мес. за 3 мес. · ${fmt(g.remaining / 6)} за 6 мес. · ${fmt(g.remaining / 12)} за год</div>`;
+            }
+            return `<div class="card goal-card"><div class="goal-name">${nm}</div><div class="goal-info">${fmt(g.saved_amount)} / ${fmt(g.target_amount)} руб.</div><div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%"></div></div><div class="goal-footer"><span>${g.percent.toFixed(1)}%</span><span>${info2}</span></div>${savingsPlan}<div class="topup-row"><input type="number" class="inline-input" id="topup-${i}" placeholder="Сумма"><button class="act-btn act-btn-green" onclick="topupGoal('${nm.replace(/'/g,"\\'")}', ${i})">Пополнить</button><button class="act-btn act-btn-del" onclick="deleteGoal('${nm.replace(/'/g,"\\'")}')">Удалить</button></div></div>`;
         }).join("");
     } catch (e) { document.getElementById("goals-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
@@ -1002,6 +1065,77 @@ async function addBudget() {
     } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
     btn.disabled = false; btn.textContent = "Установить";
 }
+
+// ─── Add Income ──────────────────────────────────────────
+async function addIncome() {
+    const desc = document.getElementById("inc-desc").value.trim();
+    const amount = document.getElementById("inc-amount").value;
+    const category = document.getElementById("inc-cat").value;
+    const msgEl = document.getElementById("inc-msg");
+    const btn = document.getElementById("inc-btn");
+    if (!desc || !amount) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание и сумму</div>'; return; }
+    btn.disabled = true; btn.textContent = "Сохраняю...";
+    try {
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount: parseFloat(amount), category, is_income: true }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msgEl.innerHTML = '<div class="form-msg ok">✓ +' + fmt(parseFloat(amount)) + ' руб. — ' + escHtml(desc) + '</div>';
+        document.getElementById("inc-desc").value = "";
+        document.getElementById("inc-amount").value = "";
+        loaded.tx = false; setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
+        loadTransactions();
+    } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
+    btn.disabled = false; btn.textContent = "Записать доход";
+}
+
+// ─── Deposit Calculator ──────────────────────────────────
+let savedDeposits = JSON.parse(localStorage.getItem("deposits") || "[]");
+
+function renderSavedDeposits() {
+    if (!savedDeposits.length) { document.getElementById("dep-list").innerHTML = ""; return; }
+    let totalDaily = 0;
+    const items = savedDeposits.map((d, i) => {
+        totalDaily += d.dailyIncome;
+        return `<div class="dep-saved-item"><div><b>${fmt(d.amount)} руб.</b> · ${d.rate}% · ${d.months} мес.${d.cap ? " · капит." : ""}</div><div style="text-align:right"><div style="font-weight:600;color:#34c759">+${d.dailyIncome.toFixed(2)} руб./день</div><button class="act-btn act-btn-del" onclick="removeDeposit(${i})" style="margin-top:4px">✕</button></div></div>`;
+    }).join("");
+    document.getElementById("dep-list").innerHTML = `<div class="card"><div class="card-title">Мои вклады</div><div class="dep-saved-item" style="font-weight:700;border-bottom:2px solid var(--tg-theme-hint-color,#ccc)"><span>Итого доход в день</span><span style="color:#34c759">+${totalDaily.toFixed(2)} руб.</span></div>${items}</div>`;
+}
+
+function removeDeposit(idx) {
+    savedDeposits.splice(idx, 1);
+    localStorage.setItem("deposits", JSON.stringify(savedDeposits));
+    renderSavedDeposits();
+}
+
+function calcDeposit() {
+    const amount = parseFloat(document.getElementById("dep-amount").value);
+    const rate = parseFloat(document.getElementById("dep-rate").value);
+    const months = parseInt(document.getElementById("dep-months").value);
+    const cap = document.getElementById("dep-cap").checked;
+    if (!amount || !rate || !months) { alert("Заполните все поля"); return; }
+
+    const monthlyRate = rate / 100 / 12;
+    let finalAmount, totalInterest;
+
+    if (cap) {
+        finalAmount = amount * Math.pow(1 + monthlyRate, months);
+    } else {
+        finalAmount = amount + (amount * rate / 100 / 365 * months * 30);
+    }
+    totalInterest = finalAmount - amount;
+    const totalDays = months * 30;
+    const dailyIncome = totalInterest / totalDays;
+    const monthlyIncome = totalInterest / months;
+
+    document.getElementById("dep-result").innerHTML = `<div class="card"><div class="dep-result-grid"><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${fmt(totalInterest)} руб.</div><div class="dep-stat-label">Доход за ${months} мес.</div></div><div class="card dep-stat"><div class="dep-stat-value">${fmt(finalAmount)} руб.</div><div class="dep-stat-label">Итого на конец</div></div><div class="card dep-stat"><div class="dep-stat-value">+${dailyIncome.toFixed(2)}</div><div class="dep-stat-label">руб./день</div></div><div class="card dep-stat"><div class="dep-stat-value">+${fmt(monthlyIncome)}</div><div class="dep-stat-label">руб./мес.</div></div></div><button class="form-btn" onclick="saveDeposit(${amount},${rate},${months},${cap},${dailyIncome})" style="background:#34c759">Сохранить вклад</button></div>`;
+}
+
+function saveDeposit(amount, rate, months, cap, dailyIncome) {
+    savedDeposits.push({ amount, rate, months, cap, dailyIncome });
+    localStorage.setItem("deposits", JSON.stringify(savedDeposits));
+    renderSavedDeposits();
+}
+
+// Init deposits list on page load
+renderSavedDeposits();
 
 // ─── Export CSV ──────────────────────────────────────────
 function downloadCSV() {
