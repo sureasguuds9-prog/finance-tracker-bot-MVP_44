@@ -12,17 +12,29 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: var(--tg-theme-bg-color, #ffffff);
             color: var(--tg-theme-text-color, #000000);
-            padding: 0 0 80px 0; min-height: 100vh;
+            padding: 0 0 76px 0; min-height: 100vh;
         }
         .header { background: var(--tg-theme-header-bg-color, #2481cc); color: #fff; padding: 16px 20px; text-align: center; }
         .header h1 { font-size: 18px; font-weight: 600; }
         .header .subtitle { font-size: 13px; opacity: 0.8; margin-top: 4px; }
 
-        /* Tabs */
-        .tabs { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; background: var(--tg-theme-secondary-bg-color, #f0f0f0); border-bottom: 1px solid var(--tg-theme-hint-color, #ccc); scrollbar-width: none; }
-        .tabs::-webkit-scrollbar { display: none; }
-        .tab { flex: 0 0 auto; padding: 12px 14px; text-align: center; font-size: 13px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; color: var(--tg-theme-hint-color, #999); transition: all 0.2s; white-space: nowrap; }
-        .tab.active { color: var(--tg-theme-link-color, #2481cc); border-bottom-color: var(--tg-theme-link-color, #2481cc); }
+        /* Bottom tab bar */
+        .tab-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+            display: flex; justify-content: space-around; align-items: stretch;
+            background: var(--tg-theme-secondary-bg-color, #f7f7f7);
+            border-top: 1px solid var(--tg-theme-hint-color, #ddd);
+            padding: 4px 0 env(safe-area-inset-bottom, 4px);
+        }
+        .tab-bar-item {
+            flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 6px 2px 4px; cursor: pointer; text-decoration: none;
+            color: var(--tg-theme-hint-color, #999); transition: color 0.2s;
+            -webkit-tap-highlight-color: transparent; user-select: none;
+        }
+        .tab-bar-item.active { color: var(--tg-theme-link-color, #2481cc); }
+        .tab-bar-icon { font-size: 22px; line-height: 1; margin-bottom: 2px; }
+        .tab-bar-label { font-size: 10px; font-weight: 500; letter-spacing: 0.2px; }
 
         .tab-content { display: none; padding: 16px; }
         .tab-content.active { display: block; }
@@ -91,25 +103,11 @@
         .sub-btn { padding: 6px 12px; border: none; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; }
         .sub-btn-renew { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
         .sub-btn-date { background: var(--tg-theme-secondary-bg-color, #e0e0e0); color: var(--tg-theme-text-color, #000); }
+        .sub-btn-del { background: #ff3b30; color: #fff; }
         .sub-date-picker { margin-top: 6px; display: none; }
         .sub-date-picker.show { display: flex; gap: 6px; align-items: center; }
         .sub-date-input { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; }
         .sub-date-save { padding: 6px 10px; border: none; border-radius: 6px; background: #34c759; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
-
-        /* Calendar heatmap */
-        .heatmap-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-        .heatmap-months { display: flex; font-size: 11px; color: var(--tg-theme-hint-color, #999); margin-bottom: 4px; padding-left: 28px; }
-        .heatmap-months span { flex: 0 0 auto; }
-        .heatmap-grid { display: flex; gap: 2px; }
-        .heatmap-days { display: flex; flex-direction: column; font-size: 10px; color: var(--tg-theme-hint-color, #999); margin-right: 4px; gap: 2px; }
-        .heatmap-days span { height: 14px; line-height: 14px; }
-        .heatmap-col { display: flex; flex-direction: column; gap: 2px; }
-        .heatmap-cell { width: 14px; height: 14px; border-radius: 2px; cursor: pointer; transition: opacity 0.2s; }
-        .heatmap-cell:hover { opacity: 0.7; }
-        .heatmap-legend { display: flex; align-items: center; gap: 4px; margin-top: 12px; font-size: 11px; color: var(--tg-theme-hint-color, #999); }
-        .heatmap-legend-cell { width: 12px; height: 12px; border-radius: 2px; }
-        .cal-day-detail { margin-top: 16px; }
-        .cal-day-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
 
         /* Challenges */
         .points-card { text-align: center; }
@@ -189,51 +187,9 @@
     <h1>Smart Finance Tracker</h1>
     <div class="subtitle" id="period-label">Загрузка...</div>
 </div>
-<div class="tabs">
-    <div class="tab active" data-tab="analytics">Аналитика</div>
-    <div class="tab" data-tab="transactions">Операции</div>
-    <div class="tab" data-tab="budgets">Бюджеты</div>
-    <div class="tab" data-tab="goals">Цели</div>
-    <div class="tab" data-tab="subscriptions">Подписки</div>
-    <div class="tab" data-tab="calendar">Календарь</div>
-    <div class="tab" data-tab="challenges">Челленджи</div>
-    <div class="tab" data-tab="converter">Валюты</div>
-</div>
 
-<!-- Analytics Tab (День/Неделя/Месяц) -->
+<!-- Analytics Tab -->
 <div id="tab-analytics" class="tab-content active">
-    <div class="card add-form">
-        <div class="card-title">Быстрая запись расхода</div>
-        <div class="form-row">
-            <input type="text" class="form-input" id="exp-desc" placeholder="Описание (кофе, такси...)">
-        </div>
-        <div class="form-row">
-            <input type="number" class="form-input" id="exp-amount" placeholder="Сумма" min="1" step="1">
-            <select class="form-select" id="exp-cat">
-                <option value="Продукты">Продукты</option>
-                <option value="Еда и напитки">Еда и напитки</option>
-                <option value="Транспорт">Транспорт</option>
-                <option value="Развлечения">Развлечения</option>
-                <option value="Коммунальные услуги">Коммунальные</option>
-                <option value="Здоровье">Здоровье</option>
-                <option value="Одежда">Одежда</option>
-                <option value="Образование">Образование</option>
-                <option value="Подписки">Подписки</option>
-                <option value="Красота и уход">Красота</option>
-                <option value="Дом и ремонт">Дом</option>
-                <option value="Дети">Дети</option>
-                <option value="Путешествия">Путешествия</option>
-                <option value="Подарки">Подарки</option>
-                <option value="Домашние животные">Животные</option>
-                <option value="Техника и электроника">Техника</option>
-                <option value="Переводы и комиссии">Переводы</option>
-                <option value="Алкоголь">Алкоголь</option>
-                <option value="Другое">Другое</option>
-            </select>
-        </div>
-        <button class="form-btn" id="exp-btn" onclick="addExpense()">Добавить</button>
-        <div id="exp-msg"></div>
-    </div>
     <div class="period-toggle">
         <div class="period-btn" data-period="day">День</div>
         <div class="period-btn" data-period="week">Неделя</div>
@@ -272,26 +228,99 @@
     </div>
 </div>
 
-<!-- Transactions -->
+<!-- Transactions (with add expense form + CSV) -->
 <div id="tab-transactions" class="tab-content">
+    <div class="card add-form">
+        <div class="card-title">Быстрая запись расхода</div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="exp-desc" placeholder="Описание (кофе, такси...)">
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="exp-amount" placeholder="Сумма" min="1" step="1">
+            <select class="form-select" id="exp-cat">
+                <option value="Продукты">Продукты</option>
+                <option value="Еда и напитки">Еда и напитки</option>
+                <option value="Транспорт">Транспорт</option>
+                <option value="Развлечения">Развлечения</option>
+                <option value="Коммунальные услуги">Коммунальные</option>
+                <option value="Здоровье">Здоровье</option>
+                <option value="Одежда">Одежда</option>
+                <option value="Образование">Образование</option>
+                <option value="Подписки">Подписки</option>
+                <option value="Красота и уход">Красота</option>
+                <option value="Дом и ремонт">Дом</option>
+                <option value="Дети">Дети</option>
+                <option value="Путешествия">Путешествия</option>
+                <option value="Подарки">Подарки</option>
+                <option value="Домашние животные">Животные</option>
+                <option value="Техника и электроника">Техника</option>
+                <option value="Переводы и комиссии">Переводы</option>
+                <option value="Алкоголь">Алкоголь</option>
+                <option value="Другое">Другое</option>
+            </select>
+        </div>
+        <button class="form-btn" id="exp-btn" onclick="addExpense()">Добавить</button>
+        <div id="exp-msg"></div>
+    </div>
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
     <button class="export-btn" id="csv-btn" onclick="downloadCSV()">📥 Скачать CSV</button>
 </div>
 
-<!-- Budgets -->
+<!-- Budgets (with add budget form) -->
 <div id="tab-budgets" class="tab-content">
+    <div class="card add-form">
+        <div class="card-title">Установить лимит</div>
+        <div class="form-row">
+            <select class="form-select" id="bgt-cat" style="flex:1">
+                <option value="Продукты">Продукты</option>
+                <option value="Еда и напитки">Еда и напитки</option>
+                <option value="Транспорт">Транспорт</option>
+                <option value="Развлечения">Развлечения</option>
+                <option value="Коммунальные услуги">Коммунальные</option>
+                <option value="Здоровье">Здоровье</option>
+                <option value="Одежда">Одежда</option>
+                <option value="Образование">Образование</option>
+                <option value="Подписки">Подписки</option>
+                <option value="Красота и уход">Красота</option>
+                <option value="Дом и ремонт">Дом</option>
+                <option value="Дети">Дети</option>
+                <option value="Путешествия">Путешествия</option>
+                <option value="Подарки">Подарки</option>
+                <option value="Домашние животные">Животные</option>
+                <option value="Техника и электроника">Техника</option>
+                <option value="Переводы и комиссии">Переводы</option>
+                <option value="Алкоголь">Алкоголь</option>
+                <option value="Другое">Другое</option>
+            </select>
+            <input type="number" class="form-input" id="bgt-limit" placeholder="Лимит руб./мес." min="1" style="max-width:140px">
+        </div>
+        <button class="form-btn" id="bgt-btn" onclick="addBudget()">Установить</button>
+        <div id="bgt-msg"></div>
+    </div>
     <div class="loading" id="budget-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="budget-list"></div>
 </div>
 
-<!-- Goals -->
+<!-- Goals (with add goal form) -->
 <div id="tab-goals" class="tab-content">
+    <div class="card add-form">
+        <div class="card-title">Новая цель</div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="goal-name" placeholder="Название (iPhone, Отпуск...)">
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="goal-target" placeholder="Сумма цели" min="1">
+            <input type="date" class="form-input" id="goal-deadline" style="max-width:150px">
+        </div>
+        <button class="form-btn" id="goal-btn" onclick="addGoal()">Создать цель</button>
+        <div id="goal-msg"></div>
+    </div>
     <div class="loading" id="goals-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="goals-list"></div>
 </div>
 
-<!-- Subscriptions -->
+<!-- Subscriptions (with add + delete) -->
 <div id="tab-subscriptions" class="tab-content">
     <div class="card add-form">
         <div class="card-title">Добавить подписку / платёж</div>
@@ -307,7 +336,7 @@
             </select>
         </div>
         <div class="form-row">
-            <input type="date" class="form-input" id="sub-date" placeholder="Дата платежа">
+            <input type="date" class="form-input" id="sub-date">
         </div>
         <button class="form-btn" id="sub-btn" onclick="addSubscription()">Добавить подписку</button>
         <div id="sub-msg"></div>
@@ -316,20 +345,14 @@
     <div id="subs-content"></div>
 </div>
 
-<!-- Calendar -->
-<div id="tab-calendar" class="tab-content">
-    <div class="loading" id="cal-loading"><div class="spinner"></div>Загрузка...</div>
-    <div id="cal-content"></div>
-</div>
-
-<!-- Challenges -->
+<!-- Challenges (with add form) -->
 <div id="tab-challenges" class="tab-content">
     <div class="card add-form">
         <div class="card-title">Создать челлендж</div>
         <div class="type-toggle">
             <div class="type-btn active" data-type="daily_limit" onclick="selectChType(this)">Лимит/день</div>
             <div class="type-btn" data-type="no_category" onclick="selectChType(this)">Без категории</div>
-            <div class="type-btn" data-type="total_limit" onclick="selectChType(this)">Лимит за период</div>
+            <div class="type-btn" data-type="total_limit" onclick="selectChType(this)">Лимит/период</div>
         </div>
         <div class="form-row">
             <input type="number" class="form-input" id="ch-target" placeholder="Лимит (руб.)" min="1">
@@ -363,6 +386,17 @@
     <div id="conv-content"></div>
 </div>
 
+<!-- Bottom Tab Bar -->
+<div class="tab-bar">
+    <div class="tab-bar-item active" data-tab="analytics"><div class="tab-bar-icon">📊</div><div class="tab-bar-label">Аналитика</div></div>
+    <div class="tab-bar-item" data-tab="transactions"><div class="tab-bar-icon">💳</div><div class="tab-bar-label">Операции</div></div>
+    <div class="tab-bar-item" data-tab="budgets"><div class="tab-bar-icon">📋</div><div class="tab-bar-label">Бюджеты</div></div>
+    <div class="tab-bar-item" data-tab="goals"><div class="tab-bar-icon">🎯</div><div class="tab-bar-label">Цели</div></div>
+    <div class="tab-bar-item" data-tab="subscriptions"><div class="tab-bar-icon">🔄</div><div class="tab-bar-label">Подписки</div></div>
+    <div class="tab-bar-item" data-tab="challenges"><div class="tab-bar-icon">🏆</div><div class="tab-bar-label">Челленджи</div></div>
+    <div class="tab-bar-item" data-tab="converter"><div class="tab-bar-icon">💱</div><div class="tab-bar-label">Валюты</div></div>
+</div>
+
 <script>
 const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
 const INIT_DATA = tg.initData || "";
@@ -372,10 +406,10 @@ function fmt(n) { return Math.round(n).toLocaleString("ru-RU"); }
 function escHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 const loaded = {};
 
-// Tabs
-document.querySelectorAll(".tab").forEach(tab => {
+// Tabs (bottom bar)
+document.querySelectorAll(".tab-bar-item").forEach(tab => {
     tab.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".tab-bar-item").forEach(t => t.classList.remove("active"));
         document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
         tab.classList.add("active");
         document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
@@ -384,7 +418,6 @@ document.querySelectorAll(".tab").forEach(tab => {
         if (t === "budgets" && !loaded.budgets) loadBudgets();
         if (t === "goals" && !loaded.goals) loadGoals();
         if (t === "subscriptions" && !loaded.subs) loadSubscriptions();
-        if (t === "calendar" && !loaded.cal) loadCalendar();
         if (t === "challenges" && !loaded.ch) loadChallenges();
         if (t === "converter" && !loaded.conv) loadConverter();
     });
@@ -538,8 +571,8 @@ async function loadTransactions() {
 async function loadBudgets() {
     try {
         const budgets = await api("/api/budgets"); loaded.budgets = true;
-        if (!budgets.length) { document.getElementById("budget-loading").style.display = "none"; document.getElementById("budget-list").innerHTML = '<div class="empty">Бюджеты не установлены.<br>Используйте /budget в боте.</div>'; return; }
         document.getElementById("budget-loading").style.display = "none";
+        if (!budgets.length) { document.getElementById("budget-list").innerHTML = '<div class="empty">Бюджеты не установлены</div>'; return; }
         document.getElementById("budget-list").innerHTML = budgets.map(b => {
             const pct = Math.min(b.percent, 100); let color = "#34c759"; if (b.percent >= 90) color = "#ff3b30"; else if (b.percent >= 70) color = "#ff9f0a";
             return `<div class="budget-item card"><div class="budget-header"><span>${escHtml(b.category)}</span><span>${fmt(b.spent)} / ${fmt(b.monthly_limit)} руб.</span></div><div class="budget-bar-bg"><div class="budget-bar-fill" style="width:${pct}%; background:${color}"></div></div><div class="budget-pct">${b.percent.toFixed(1)}% использовано</div></div>`;
@@ -552,7 +585,7 @@ async function loadGoals() {
     try {
         const goals = await api("/api/goals"); loaded.goals = true;
         document.getElementById("goals-loading").style.display = "none";
-        if (!goals.length) { document.getElementById("goals-list").innerHTML = '<div class="empty">Нет целей.<br>Используйте /goal в боте.</div>'; return; }
+        if (!goals.length) { document.getElementById("goals-list").innerHTML = '<div class="empty">Нет целей</div>'; return; }
         document.getElementById("goals-list").innerHTML = goals.map(g => {
             const pct = Math.min(g.percent, 100);
             const info2 = g.deadline ? "Дедлайн: " + new Date(g.deadline).toLocaleDateString("ru-RU") : (g.forecast ? "Прогноз: " + new Date(g.forecast).toLocaleDateString("ru-RU") : "Осталось: " + fmt(g.remaining) + " руб.");
@@ -561,13 +594,13 @@ async function loadGoals() {
     } catch (e) { document.getElementById("goals-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
-// ─── Subscriptions (with Renew & Set Date) ───────────────
+// ─── Subscriptions (with Renew, Set Date, Delete) ────────
 async function loadSubscriptions() {
     try {
         const data = await api("/api/subscriptions"); loaded.subs = true;
         document.getElementById("subs-loading").style.display = "none";
         const subs = data.subscriptions || [];
-        if (!subs.length) { document.getElementById("subs-content").innerHTML = '<div class="empty">Нет подписок и запланированных платежей.<br>Используйте /sub в боте.</div>'; return; }
+        if (!subs.length) { document.getElementById("subs-content").innerHTML = '<div class="empty">Нет подписок</div>'; return; }
         const freqLabel = { monthly: "мес.", yearly: "год", weekly: "нед." };
         document.getElementById("subs-content").innerHTML = `
             <div class="card"><div class="card-title">Итого в месяц</div><div class="sub-total">${fmt(data.total_monthly)} руб.</div></div>
@@ -579,7 +612,8 @@ async function loadSubscriptions() {
                     <div class="sub-right"><div class="sub-amount">${fmt(s.monthly_cost)} руб./мес.</div><div class="sub-due ${dueClass}">${dueText}</div></div></div>
                     <div class="sub-actions">
                         <button class="sub-btn sub-btn-renew" onclick="renewSub(${s.id}, '${s.frequency}')">Продлить</button>
-                        <button class="sub-btn sub-btn-date" onclick="toggleDatePicker(${s.id})">Установить дату</button>
+                        <button class="sub-btn sub-btn-date" onclick="toggleDatePicker(${s.id})">Дата</button>
+                        <button class="sub-btn sub-btn-del" onclick="deleteSub('${escHtml(s.name)}')">Удалить</button>
                     </div>
                     <div class="sub-date-picker" id="dp-${s.id}">
                         <input type="date" class="sub-date-input" id="di-${s.id}" value="${s.next_payment}">
@@ -613,37 +647,16 @@ async function saveDateSub(subId) {
     } catch (e) { alert("Ошибка сохранения даты"); }
 }
 
-// ─── Calendar ───────────────────────────────────────────
-async function loadCalendar() {
+async function deleteSub(name) {
+    if (!confirm('Удалить подписку "' + name + '"?')) return;
     try {
-        const daily = await api("/api/calendar"); loaded.cal = true;
-        document.getElementById("cal-loading").style.display = "none";
-        const lookup = {}; let maxVal = 0;
-        daily.forEach(d => { lookup[d.date] = d.total; if (d.total > maxVal) maxVal = d.total; });
-        const HC = ["#ebedf0","#9be9a8","#40c463","#30a14e","#216e39"];
-        function hc(v) { if (!v||v<=0) return HC[0]; const r=v/maxVal; if(r<0.25)return HC[1]; if(r<0.5)return HC[2]; if(r<0.75)return HC[3]; return HC[4]; }
-        const today = new Date(); const weeks = []; const sd = new Date(today); sd.setDate(sd.getDate()-364);
-        while(sd.getDay()!==1) sd.setDate(sd.getDate()-1);
-        let c=new Date(sd), w=[];
-        while(c<=today){w.push(new Date(c)); if(w.length===7){weeks.push(w);w=[];} c.setDate(c.getDate()+1);}
-        if(w.length)weeks.push(w);
-        const mn=["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
-        let ml='<div class="heatmap-months">'; let lm=-1;
-        weeks.forEach((w,i)=>{const m=w[0].getMonth();if(m!==lm){ml+=`<span style="width:${16*Math.min(4,weeks.length-i)}px">${mn[m]}</span>`;lm=m;}});
-        ml+='</div>';
-        let g='<div class="heatmap-grid"><div class="heatmap-days"><span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span></div>';
-        weeks.forEach(w=>{g+='<div class="heatmap-col">';for(let i=0;i<7;i++){if(i<w.length){const d=w[i],ds=d.toISOString().slice(0,10),v=lookup[ds]||0;g+=`<div class="heatmap-cell" style="background:${hc(v)}" data-date="${ds}" title="${d.toLocaleDateString("ru-RU")}: ${fmt(v)} руб."></div>`;}else{g+='<div style="width:14px;height:14px"></div>';}}g+='</div>';});
-        g+='</div>';
-        const leg=`<div class="heatmap-legend">Меньше ${HC.map(c=>`<div class="heatmap-legend-cell" style="background:${c}"></div>`).join("")} Больше</div>`;
-        document.getElementById("cal-content").innerHTML=`<div class="card"><div class="card-title">Расходы за год</div><div class="heatmap-wrapper">${ml}${g}</div>${leg}</div><div class="cal-day-detail" id="cal-day-detail"></div>`;
-        document.getElementById("cal-content").addEventListener("click", async(e)=>{
-            const cell=e.target.closest(".heatmap-cell"); if(!cell)return; const ds=cell.dataset.date;
-            const det=document.getElementById("cal-day-detail"); det.innerHTML='<div class="loading"><div class="spinner"></div></div>';
-            try{const txns=await api("/api/calendar/day?date="+ds);
-            if(!txns.length){det.innerHTML=`<div class="card"><div class="cal-day-title">${new Date(ds).toLocaleDateString("ru-RU")}</div><div class="empty" style="padding:16px">Нет расходов</div></div>`;return;}
-            const total=txns.reduce((s,t)=>s+Math.abs(t.amount),0);
-            det.innerHTML=`<div class="card"><div class="cal-day-title">${new Date(ds).toLocaleDateString("ru-RU")} — ${fmt(total)} руб.</div>${txns.map(t=>`<div class="tx-item"><div class="tx-left"><div class="tx-desc">${escHtml(t.raw_description.substring(0,40))}</div><div class="tx-meta"><span class="tx-tag">${escHtml(t.category)}</span></div></div><div class="tx-amount">${fmt(Math.abs(t.amount))} руб.</div></div>`).join("")}</div>`;}catch(err){det.innerHTML='<div class="empty">Ошибка</div>';}});
-    } catch(e){document.getElementById("cal-loading").innerHTML='<div class="empty">Ошибка: '+e.message+'</div>';}
+        await fetch("/api/subscriptions/delete", {
+            method: "POST",
+            headers: { ...API_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ name })
+        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        loaded.subs = false; loadSubscriptions();
+    } catch (e) { alert("Ошибка удаления"); }
 }
 
 // ─── Challenges ──────────────────────────────────────────
@@ -654,7 +667,7 @@ async function loadChallenges() {
         const tn = { daily_limit:"Лимит/день", no_category:"Без категории", total_limit:"Лимит за период" };
         let h = `<div class="card points-card"><div class="points-value">${data.total_points||0}</div><div class="points-label">очков</div></div>`;
         if(data.active.length){h+='<div class="section-title">Активные</div>';h+=data.active.map(ch=>{const p=Math.min(Math.max(ch.progress_pct,0),100);let bc="#2481cc";if(p>=80)bc="#34c759";else if(p<30)bc="#ff3b30";return`<div class="card challenge-card"><div class="ch-header"><span class="ch-name">${tn[ch.type]||ch.type}</span><span class="ch-days">${ch.days_left} дн.</span></div><div class="ch-detail">${escHtml(ch.detail)}</div><div class="ch-bar-bg"><div class="ch-bar-fill" style="width:${p}%;background:${bc}"></div></div></div>`;}).join("");}
-        else{h+='<div class="empty" style="padding:20px">Нет активных челленджей.<br>Создайте через /challenge в боте.</div>';}
+        else{h+='<div class="empty" style="padding:20px">Нет активных челленджей</div>';}
         if(data.achievements.length){h+='<div class="section-title">Достижения</div>';h+=data.achievements.map(a=>`<span class="achievement-item">${escHtml(a.name)} (+${a.points})</span>`).join("");}
         document.getElementById("ch-content").innerHTML = h;
     } catch(e){document.getElementById("ch-loading").innerHTML='<div class="empty">Ошибка: '+e.message+'</div>';}
@@ -693,12 +706,12 @@ async function addExpense() {
             headers: { ...API_HEADERS, "Content-Type": "application/json" },
             body: JSON.stringify({ description: desc, amount: parseFloat(amount), category })
         }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-        msgEl.innerHTML = '<div class="form-msg ok">✓ Записано: ' + escHtml(desc) + ' — ' + fmt(parseFloat(amount)) + ' руб.</div>';
+        msgEl.innerHTML = '<div class="form-msg ok">✓ ' + escHtml(desc) + ' — ' + fmt(parseFloat(amount)) + ' руб.</div>';
         document.getElementById("exp-desc").value = "";
         document.getElementById("exp-amount").value = "";
         loaded.tx = false;
         setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
-        loadAnalytics(currentPeriod);
+        loadTransactions();
     } catch (e) {
         msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
     }
@@ -721,7 +734,7 @@ async function addSubscription() {
             headers: { ...API_HEADERS, "Content-Type": "application/json" },
             body: JSON.stringify({ name, amount: parseFloat(amount), frequency, next_payment })
         }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-        msgEl.innerHTML = '<div class="form-msg ok">✓ Подписка "' + escHtml(name) + '" добавлена</div>';
+        msgEl.innerHTML = '<div class="form-msg ok">✓ "' + escHtml(name) + '" добавлена</div>';
         document.getElementById("sub-name").value = "";
         document.getElementById("sub-amount").value = "";
         document.getElementById("sub-date").value = "";
@@ -759,7 +772,7 @@ async function addChallenge() {
             body: JSON.stringify({ type: selectedChType, target_value: parseFloat(target), category, duration_days: parseInt(days) })
         }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         const tn = { daily_limit: "Лимит/день", no_category: "Без категории", total_limit: "Лимит за период" };
-        msgEl.innerHTML = '<div class="form-msg ok">✓ Челлендж "' + tn[selectedChType] + '" создан</div>';
+        msgEl.innerHTML = '<div class="form-msg ok">✓ "' + tn[selectedChType] + '" создан</div>';
         document.getElementById("ch-target").value = "";
         loaded.ch = false;
         loadChallenges();
@@ -768,6 +781,59 @@ async function addChallenge() {
         msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
     }
     btn.disabled = false; btn.textContent = "Создать челлендж";
+}
+
+// ─── Add Goal ────────────────────────────────────────────
+async function addGoal() {
+    const name = document.getElementById("goal-name").value.trim();
+    const target = document.getElementById("goal-target").value;
+    const deadline = document.getElementById("goal-deadline").value || null;
+    const msgEl = document.getElementById("goal-msg");
+    const btn = document.getElementById("goal-btn");
+    if (!name || !target) { msgEl.innerHTML = '<div class="form-msg err">Заполните название и сумму</div>'; return; }
+    btn.disabled = true; btn.textContent = "Создаю...";
+    try {
+        await fetch("/api/goals", {
+            method: "POST",
+            headers: { ...API_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ name, target_amount: parseFloat(target), deadline })
+        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msgEl.innerHTML = '<div class="form-msg ok">✓ Цель "' + escHtml(name) + '" создана</div>';
+        document.getElementById("goal-name").value = "";
+        document.getElementById("goal-target").value = "";
+        document.getElementById("goal-deadline").value = "";
+        loaded.goals = false;
+        loadGoals();
+        setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
+    } catch (e) {
+        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
+    }
+    btn.disabled = false; btn.textContent = "Создать цель";
+}
+
+// ─── Add Budget ──────────────────────────────────────────
+async function addBudget() {
+    const category = document.getElementById("bgt-cat").value;
+    const limit = document.getElementById("bgt-limit").value;
+    const msgEl = document.getElementById("bgt-msg");
+    const btn = document.getElementById("bgt-btn");
+    if (!limit) { msgEl.innerHTML = '<div class="form-msg err">Укажите лимит</div>'; return; }
+    btn.disabled = true; btn.textContent = "Сохраняю...";
+    try {
+        await fetch("/api/budgets", {
+            method: "POST",
+            headers: { ...API_HEADERS, "Content-Type": "application/json" },
+            body: JSON.stringify({ category, monthly_limit: parseFloat(limit) })
+        }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msgEl.innerHTML = '<div class="form-msg ok">✓ Лимит ' + escHtml(category) + ': ' + fmt(parseFloat(limit)) + ' руб./мес.</div>';
+        document.getElementById("bgt-limit").value = "";
+        loaded.budgets = false;
+        loadBudgets();
+        setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
+    } catch (e) {
+        msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>';
+    }
+    btn.disabled = false; btn.textContent = "Установить";
 }
 
 // ─── Export CSV ──────────────────────────────────────────

@@ -27,6 +27,9 @@ from database import (
     add_transaction,
     add_subscription,
     create_challenge,
+    add_goal,
+    set_budget,
+    delete_subscription,
 )
 from analytics import (
     get_summary_this_month,
@@ -616,6 +619,80 @@ async def handle_export_csv(request):
     )
 
 
+# ─── Add goal (POST) ─────────────────────────────────────
+
+
+async def handle_add_goal(request):
+    """Создать цель: POST /api/goals {name, target_amount, deadline?}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    name = body.get("name", "").strip()
+    target_amount = body.get("target_amount")
+
+    if not name or not target_amount:
+        return _json_response({"error": "name and target_amount required"}, 400)
+
+    try:
+        target_amount = float(target_amount)
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid target_amount"}, 400)
+
+    deadline = body.get("deadline") or None
+    goal_id = await asyncio.to_thread(add_goal, uid, name, target_amount, deadline)
+    return _json_response({"ok": True, "id": goal_id})
+
+
+# ─── Set budget (POST) ───────────────────────────────────
+
+
+async def handle_set_budget(request):
+    """Установить бюджет: POST /api/budgets {category, monthly_limit}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    category = body.get("category", "").strip()
+    monthly_limit = body.get("monthly_limit")
+
+    if not category or not monthly_limit:
+        return _json_response({"error": "category and monthly_limit required"}, 400)
+
+    try:
+        monthly_limit = float(monthly_limit)
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid monthly_limit"}, 400)
+
+    await asyncio.to_thread(set_budget, uid, category, monthly_limit)
+    return _json_response({"ok": True})
+
+
+# ─── Delete subscription (POST) ──────────────────────────
+
+
+async def handle_delete_subscription(request):
+    """Удалить подписку: POST /api/subscriptions/delete {name}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    name = body.get("name", "").strip()
+    if not name:
+        return _json_response({"error": "name required"}, 400)
+
+    ok = await asyncio.to_thread(delete_subscription, uid, name)
+    if not ok:
+        return _json_response({"error": "subscription not found"}, 404)
+    return _json_response({"ok": True})
+
+
 # ─── App factory ──────────────────────────────────────────
 
 
@@ -646,6 +723,9 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_post("/api/subscriptions", handle_add_subscription)
     app.router.add_post("/api/challenges", handle_add_challenge)
     app.router.add_get("/api/export", handle_export_csv)
+    app.router.add_post("/api/goals", handle_add_goal)
+    app.router.add_post("/api/budgets", handle_set_budget)
+    app.router.add_post("/api/subscriptions/delete", handle_delete_subscription)
 
     return app
 
