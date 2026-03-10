@@ -55,11 +55,15 @@ BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 if not BOT_TOKEN:
     sys.exit("Ошибка: задайте BOT_TOKEN в файле .env")
 
-_raw_webapp_url = os.getenv("WEBAPP_URL", "").strip()
-# Версионный параметр — при обновлении Mini App увеличить,
-# чтобы Telegram мобильный WebView сбросил кэш
-WEBAPP_VERSION = "2"
-WEBAPP_URL = f"{_raw_webapp_url}?v={WEBAPP_VERSION}" if _raw_webapp_url else ""
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
+
+
+def _webapp_url() -> str:
+    """URL Mini App с уникальным параметром для сброса кэша Telegram WebView."""
+    if not WEBAPP_URL:
+        return ""
+    ts = int(datetime.now().timestamp())
+    return f"{WEBAPP_URL}?v={ts}"
 
 bot = Bot(token=BOT_TOKEN)
 router = Router()
@@ -137,7 +141,7 @@ async def cmd_analytics(message: Message):
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
             text="Открыть аналитику",
-            web_app=WebAppInfo(url=WEBAPP_URL),
+            web_app=WebAppInfo(url=_webapp_url()),
         )],
     ])
     await message.answer("Нажмите кнопку, чтобы открыть аналитику:", reply_markup=keyboard)
