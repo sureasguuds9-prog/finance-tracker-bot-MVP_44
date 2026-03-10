@@ -17,6 +17,7 @@ from database import (
     get_budgets,
     get_goals,
     get_subscriptions,
+    renew_subscription,
     get_daily_totals,
     get_transactions_for_date,
     get_active_challenges,
@@ -173,6 +174,60 @@ async def handle_balance(request):
     })
 
 
+# ─── Analytics (день/неделя/месяц) ─────────────────────
+
+
+async def handle_analytics(request):
+    """Аналитика по периоду: ?period=day|week|month."""
+    uid = request["user_id"]
+    period = request.query.get("period", "month")
+    now = datetime.now()
+
+    if period == "day":
+        start = now.strftime("%Y-%m-%d")
+        end = start
+        label = "Сегодня"
+    elif period == "week":
+        start = (now - timedelta(days=6)).strftime("%Y-%m-%d")
+        end = now.strftime("%Y-%m-%d")
+        label = "Последние 7 дней"
+    else:
+        start = now.replace(day=1).strftime("%Y-%m-%d")
+        end = now.strftime("%Y-%m-%d")
+        label = now.strftime("%B %Y")
+
+    txns = await asyncio.to_thread(get_transactions_by_period, start, end, uid)
+
+    expenses = [t for t in txns if t["amount"] > 0]
+    incomes = [t for t in txns if t["amount"] < 0]
+    total_exp = sum(t["amount"] for t in expenses)
+    total_inc = sum(abs(t["amount"]) for t in incomes)
+
+    # По категориям
+    by_cat = {}
+    for t in expenses:
+        cat = t["category"]
+        by_cat[cat] = by_cat.get(cat, 0) + t["amount"]
+    categories = []
+    for cat, total in sorted(by_cat.items(), key=lambda x: -x[1]):
+        pct = round(total / total_exp * 100, 1) if total_exp > 0 else 0
+        categories.append({"category": cat, "total": round(total, 0), "percent": pct})
+
+    # Топ расходов
+    top = sorted(expenses, key=lambda t: -t["amount"])[:5]
+
+    return _json_response({
+        "period": period,
+        "label": label,
+        "total_expenses": round(total_exp, 0),
+        "total_income": round(total_inc, 0),
+        "balance": round(total_inc - total_exp, 0),
+        "tx_count": len(expenses),
+        "by_category": categories,
+        "top_expenses": [{"desc": t["raw_description"][:40], "amount": t["amount"], "category": t["category"]} for t in top],
+    })
+
+
 # ─── Goals ──────────────────────────────────────────────
 
 
@@ -252,6 +307,28 @@ async def handle_subscriptions(request):
         "subscriptions": result,
         "total_monthly": round(total_monthly, 0),
     })
+
+
+# ─── Subscription renew ───────────────────────────────────
+
+
+async def handle_subscription_renew(request):
+    """Продлить подписку: POST /api/subscriptions/renew {id, next_payment}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    sub_id = body.get("id")
+    new_date = body.get("next_payment")
+    if not sub_id or not new_date:
+        return _json_response({"error": "id and next_payment required"}, 400)
+
+    ok = await asyncio.to_thread(renew_subscription, uid, int(sub_id), new_date)
+    if not ok:
+        return _json_response({"error": "subscription not found"}, 404)
+    return _json_response({"ok": True, "next_payment": new_date})
 
 
 # ─── Calendar ──────────────────────────────────────────────
@@ -421,8 +498,10 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_get("/api/compare", handle_compare)
     app.router.add_get("/api/top", handle_top)
     app.router.add_get("/api/balance", handle_balance)
+    app.router.add_get("/api/analytics", handle_analytics)
     app.router.add_get("/api/goals", handle_goals)
     app.router.add_get("/api/subscriptions", handle_subscriptions)
+    app.router.add_post("/api/subscriptions/renew", handle_subscription_renew)
     app.router.add_get("/api/calendar", handle_calendar)
     app.router.add_get("/api/calendar/day", handle_calendar_day)
     app.router.add_get("/api/challenges", handle_challenges)

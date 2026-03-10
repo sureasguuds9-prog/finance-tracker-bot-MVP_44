@@ -537,6 +537,21 @@ def delete_subscription(user_id: int, name: str) -> bool:
     return deleted
 
 
+def renew_subscription(user_id: int, sub_id: int, new_date: str) -> bool:
+    """Продлить подписку — обновить дату следующей оплаты."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"UPDATE subscriptions SET next_payment = {_ph()} WHERE id = {_ph()} AND user_id = {_ph()}",
+        (new_date, sub_id, user_id),
+    )
+    updated = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return updated
+
+
 # ─── Календарь ────────────────────────────────────────────────
 
 

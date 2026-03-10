@@ -8,90 +8,41 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             background: var(--tg-theme-bg-color, #ffffff);
             color: var(--tg-theme-text-color, #000000);
-            padding: 0 0 80px 0;
-            min-height: 100vh;
+            padding: 0 0 80px 0; min-height: 100vh;
         }
-
-        .header {
-            background: var(--tg-theme-header-bg-color, #2481cc);
-            color: #fff;
-            padding: 16px 20px;
-            text-align: center;
-        }
+        .header { background: var(--tg-theme-header-bg-color, #2481cc); color: #fff; padding: 16px 20px; text-align: center; }
         .header h1 { font-size: 18px; font-weight: 600; }
         .header .subtitle { font-size: 13px; opacity: 0.8; margin-top: 4px; }
 
-        /* Tabs — scrollable */
-        .tabs {
-            display: flex;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
-            border-bottom: 1px solid var(--tg-theme-hint-color, #ccc);
-            scrollbar-width: none;
-        }
+        /* Tabs */
+        .tabs { display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; background: var(--tg-theme-secondary-bg-color, #f0f0f0); border-bottom: 1px solid var(--tg-theme-hint-color, #ccc); scrollbar-width: none; }
         .tabs::-webkit-scrollbar { display: none; }
-        .tab {
-            flex: 0 0 auto;
-            padding: 12px 14px;
-            text-align: center;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            border-bottom: 2px solid transparent;
-            color: var(--tg-theme-hint-color, #999);
-            transition: all 0.2s;
-            white-space: nowrap;
-        }
-        .tab.active {
-            color: var(--tg-theme-link-color, #2481cc);
-            border-bottom-color: var(--tg-theme-link-color, #2481cc);
-        }
+        .tab { flex: 0 0 auto; padding: 12px 14px; text-align: center; font-size: 13px; font-weight: 500; cursor: pointer; border-bottom: 2px solid transparent; color: var(--tg-theme-hint-color, #999); transition: all 0.2s; white-space: nowrap; }
+        .tab.active { color: var(--tg-theme-link-color, #2481cc); border-bottom-color: var(--tg-theme-link-color, #2481cc); }
 
-        /* Content */
         .tab-content { display: none; padding: 16px; }
         .tab-content.active { display: block; }
 
+        /* Period toggle */
+        .period-toggle { display: flex; gap: 6px; margin-bottom: 14px; }
+        .period-btn { flex: 1; padding: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); border-radius: 8px; background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; font-weight: 500; text-align: center; cursor: pointer; transition: all 0.2s; }
+        .period-btn.active { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); border-color: transparent; }
+
         /* Cards */
-        .card {
-            background: var(--tg-theme-secondary-bg-color, #f7f7f7);
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 12px;
-        }
-        .card-title {
-            font-size: 13px;
-            color: var(--tg-theme-hint-color, #999);
-            margin-bottom: 8px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .card-value {
-            font-size: 28px;
-            font-weight: 700;
-        }
+        .card { background: var(--tg-theme-secondary-bg-color, #f7f7f7); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+        .card-title { font-size: 13px; color: var(--tg-theme-hint-color, #999); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .card-value { font-size: 28px; font-weight: 700; }
         .card-value.positive { color: #34c759; }
         .card-value.negative { color: #ff3b30; }
-
-        /* Summary row */
         .summary-row { display: flex; gap: 12px; }
         .summary-row .card { flex: 1; }
         .summary-row .card-value { font-size: 20px; }
-
-        /* Chart container */
         .chart-container { position: relative; height: 250px; margin: 16px 0; }
-
-        /* Category list */
-        .cat-item {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 10px 0;
-            border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0);
-        }
+        .cat-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); }
         .cat-item:last-child { border-bottom: none; }
         .cat-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; }
         .cat-name { flex: 1; font-size: 14px; }
@@ -99,23 +50,16 @@
         .cat-pct { font-size: 12px; color: var(--tg-theme-hint-color, #999); margin-left: 8px; min-width: 40px; text-align: right; }
 
         /* Transactions */
-        .tx-item {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 12px 0;
-            border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0);
-        }
+        .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); }
         .tx-item:last-child { border-bottom: none; }
         .tx-left { flex: 1; }
         .tx-desc { font-size: 14px; font-weight: 500; }
         .tx-meta { font-size: 12px; color: var(--tg-theme-hint-color, #999); margin-top: 2px; }
-        .tx-tag {
-            display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px;
-            background: var(--tg-theme-link-color, #2481cc); color: #fff; opacity: 0.85;
-        }
+        .tx-tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--tg-theme-link-color, #2481cc); color: #fff; opacity: 0.85; }
         .tx-amount { font-weight: 600; font-size: 15px; white-space: nowrap; margin-left: 12px; }
         .tx-amount.income { color: #34c759; }
 
-        /* Budget bars */
+        /* Budget */
         .budget-item { margin-bottom: 16px; }
         .budget-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 14px; }
         .budget-bar-bg { height: 8px; background: var(--tg-theme-secondary-bg-color, #e0e0e0); border-radius: 4px; overflow: hidden; }
@@ -132,12 +76,9 @@
 
         /* Subscriptions */
         .sub-total { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
-        .sub-item {
-            display: flex; justify-content: space-between; align-items: center;
-            padding: 12px 0;
-            border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0);
-        }
+        .sub-item { padding: 12px 0; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); }
         .sub-item:last-child { border-bottom: none; }
+        .sub-row { display: flex; justify-content: space-between; align-items: center; }
         .sub-name { font-size: 14px; font-weight: 500; }
         .sub-meta { font-size: 12px; color: var(--tg-theme-hint-color, #999); margin-top: 2px; }
         .sub-right { text-align: right; }
@@ -146,22 +87,24 @@
         .sub-due.soon { color: #ff3b30; font-weight: 600; }
         .sub-due.warning { color: #ff9f0a; }
         .sub-due.ok { color: var(--tg-theme-hint-color, #999); }
+        .sub-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .sub-btn { padding: 6px 12px; border: none; border-radius: 8px; font-size: 12px; font-weight: 500; cursor: pointer; }
+        .sub-btn-renew { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+        .sub-btn-date { background: var(--tg-theme-secondary-bg-color, #e0e0e0); color: var(--tg-theme-text-color, #000); }
+        .sub-date-picker { margin-top: 6px; display: none; }
+        .sub-date-picker.show { display: flex; gap: 6px; align-items: center; }
+        .sub-date-input { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; }
+        .sub-date-save { padding: 6px 10px; border: none; border-radius: 6px; background: #34c759; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
 
         /* Calendar heatmap */
         .heatmap-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .heatmap-months { display: flex; font-size: 11px; color: var(--tg-theme-hint-color, #999); margin-bottom: 4px; padding-left: 28px; }
         .heatmap-months span { flex: 0 0 auto; }
         .heatmap-grid { display: flex; gap: 2px; }
-        .heatmap-days {
-            display: flex; flex-direction: column; font-size: 10px;
-            color: var(--tg-theme-hint-color, #999); margin-right: 4px; gap: 2px;
-        }
+        .heatmap-days { display: flex; flex-direction: column; font-size: 10px; color: var(--tg-theme-hint-color, #999); margin-right: 4px; gap: 2px; }
         .heatmap-days span { height: 14px; line-height: 14px; }
         .heatmap-col { display: flex; flex-direction: column; gap: 2px; }
-        .heatmap-cell {
-            width: 14px; height: 14px; border-radius: 2px;
-            cursor: pointer; transition: opacity 0.2s;
-        }
+        .heatmap-cell { width: 14px; height: 14px; border-radius: 2px; cursor: pointer; transition: opacity 0.2s; }
         .heatmap-cell:hover { opacity: 0.7; }
         .heatmap-legend { display: flex; align-items: center; gap: 4px; margin-top: 12px; font-size: 11px; color: var(--tg-theme-hint-color, #999); }
         .heatmap-legend-cell { width: 12px; height: 12px; border-radius: 2px; }
@@ -180,11 +123,11 @@
         .ch-bar-bg { height: 8px; background: var(--tg-theme-secondary-bg-color, #e0e0e0); border-radius: 4px; overflow: hidden; }
         .ch-bar-fill { height: 100%; border-radius: 4px; background: var(--tg-theme-link-color, #2481cc); transition: width 0.5s; }
         .section-title { font-size: 15px; font-weight: 600; margin: 16px 0 8px; }
-        .achievement-item {
-            display: inline-block; padding: 6px 12px; margin: 4px;
-            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
-            border-radius: 16px; font-size: 13px;
-        }
+        .achievement-item { display: inline-block; padding: 6px 12px; margin: 4px; background: var(--tg-theme-secondary-bg-color, #f0f0f0); border-radius: 16px; font-size: 13px; }
+
+        /* Top expenses */
+        .top-item { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); }
+        .top-item:last-child { border-bottom: none; }
 
         /* Converter */
         .rate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
@@ -193,54 +136,24 @@
         .rate-value { font-size: 13px; color: var(--tg-theme-hint-color, #999); margin-top: 2px; }
         .conv-form { margin-top: 8px; }
         .conv-row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
-        .conv-input {
-            flex: 1; padding: 10px 12px; border-radius: 8px; font-size: 16px;
-            border: 1px solid var(--tg-theme-hint-color, #ccc);
-            background: var(--tg-theme-bg-color, #fff);
-            color: var(--tg-theme-text-color, #000);
-        }
-        .conv-select {
-            padding: 10px 8px; border-radius: 8px; font-size: 14px;
-            border: 1px solid var(--tg-theme-hint-color, #ccc);
-            background: var(--tg-theme-bg-color, #fff);
-            color: var(--tg-theme-text-color, #000);
-            min-width: 70px;
-        }
-        .conv-btn {
-            width: 100%; padding: 12px; border: none; border-radius: 10px;
-            font-size: 16px; font-weight: 600; cursor: pointer;
-            background: var(--tg-theme-button-color, #2481cc);
-            color: var(--tg-theme-button-text-color, #fff);
-        }
-        .conv-result {
-            text-align: center; font-size: 20px; font-weight: 700;
-            margin-top: 16px; padding: 16px;
-            background: var(--tg-theme-secondary-bg-color, #f7f7f7);
-            border-radius: 12px;
-        }
+        .conv-input { flex: 1; padding: 10px 12px; border-radius: 8px; font-size: 16px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); }
+        .conv-select { padding: 10px 8px; border-radius: 8px; font-size: 14px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); min-width: 70px; }
+        .conv-btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+        .conv-result { text-align: center; font-size: 20px; font-weight: 700; margin-top: 16px; padding: 16px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); border-radius: 12px; }
 
-        /* Loading */
         .loading { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
-        .spinner {
-            width: 32px; height: 32px;
-            border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0);
-            border-top-color: var(--tg-theme-link-color, #2481cc);
-            border-radius: 50%; animation: spin 0.8s linear infinite;
-            margin: 0 auto 12px;
-        }
+        .spinner { width: 32px; height: 32px; border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0); border-top-color: var(--tg-theme-link-color, #2481cc); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .empty { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
     </style>
 </head>
 <body>
-
 <div class="header">
     <h1>Smart Finance Tracker</h1>
     <div class="subtitle" id="period-label">Загрузка...</div>
 </div>
-
 <div class="tabs">
-    <div class="tab active" data-tab="dashboard">Обзор</div>
+    <div class="tab active" data-tab="analytics">Аналитика</div>
     <div class="tab" data-tab="transactions">Операции</div>
     <div class="tab" data-tab="budgets">Бюджеты</div>
     <div class="tab" data-tab="goals">Цели</div>
@@ -250,102 +163,96 @@
     <div class="tab" data-tab="converter">Валюты</div>
 </div>
 
-<!-- Dashboard Tab -->
-<div id="tab-dashboard" class="tab-content active">
-    <div class="loading" id="dash-loading"><div class="spinner"></div>Загрузка данных...</div>
-    <div id="dash-content" style="display:none">
+<!-- Analytics Tab (День/Неделя/Месяц) -->
+<div id="tab-analytics" class="tab-content active">
+    <div class="period-toggle">
+        <div class="period-btn" data-period="day">День</div>
+        <div class="period-btn" data-period="week">Неделя</div>
+        <div class="period-btn active" data-period="month">Месяц</div>
+    </div>
+    <div class="loading" id="an-loading"><div class="spinner"></div>Загрузка...</div>
+    <div id="an-content" style="display:none">
         <div class="card">
-            <div class="card-title">Расходы за месяц</div>
-            <div class="card-value" id="month-total">0</div>
+            <div class="card-title" id="an-label">Расходы</div>
+            <div class="card-value" id="an-total">0</div>
         </div>
         <div class="summary-row">
-            <div class="card">
-                <div class="card-title">Доходы</div>
-                <div class="card-value positive" id="month-income">0</div>
-            </div>
-            <div class="card">
-                <div class="card-title">Баланс</div>
-                <div class="card-value" id="month-balance">0</div>
-            </div>
+            <div class="card"><div class="card-title">Доходы</div><div class="card-value positive" id="an-income">0</div></div>
+            <div class="card"><div class="card-title">Баланс</div><div class="card-value" id="an-balance">0</div></div>
+        </div>
+        <div class="summary-row">
+            <div class="card"><div class="card-title">Операций</div><div class="card-value" id="an-count">0</div></div>
         </div>
         <div class="card">
             <div class="card-title">По категориям</div>
-            <div class="chart-container"><canvas id="catChart"></canvas></div>
-            <div id="cat-list"></div>
+            <div class="chart-container"><canvas id="anChart"></canvas></div>
+            <div id="an-cats"></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Топ расходов</div>
+            <div id="an-top"></div>
         </div>
     </div>
 </div>
 
-<!-- Transactions Tab -->
+<!-- Transactions -->
 <div id="tab-transactions" class="tab-content">
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
 </div>
 
-<!-- Budgets Tab -->
+<!-- Budgets -->
 <div id="tab-budgets" class="tab-content">
     <div class="loading" id="budget-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="budget-list"></div>
 </div>
 
-<!-- Goals Tab -->
+<!-- Goals -->
 <div id="tab-goals" class="tab-content">
     <div class="loading" id="goals-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="goals-list"></div>
 </div>
 
-<!-- Subscriptions Tab -->
+<!-- Subscriptions -->
 <div id="tab-subscriptions" class="tab-content">
     <div class="loading" id="subs-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="subs-content"></div>
 </div>
 
-<!-- Calendar Tab -->
+<!-- Calendar -->
 <div id="tab-calendar" class="tab-content">
     <div class="loading" id="cal-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="cal-content"></div>
 </div>
 
-<!-- Challenges Tab -->
+<!-- Challenges -->
 <div id="tab-challenges" class="tab-content">
     <div class="loading" id="ch-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="ch-content"></div>
 </div>
 
-<!-- Converter Tab -->
+<!-- Converter -->
 <div id="tab-converter" class="tab-content">
     <div class="loading" id="conv-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="conv-content"></div>
 </div>
 
 <script>
-// ─── Init ─────────────────────────────────────────────────
-const tg = window.Telegram.WebApp;
-tg.ready();
-tg.expand();
-
+const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
 const INIT_DATA = tg.initData || "";
 const API_HEADERS = { "Authorization": "tma " + INIT_DATA };
-
-const COLORS = [
-    "#FF6384", "#36A2EB", "#FFCE56", "#4BC0C0", "#9966FF",
-    "#FF9F40", "#C9CBCF", "#7BC67E", "#E77C8E", "#A78BFA",
-    "#F59E0B", "#10B981", "#EF4444", "#8B5CF6", "#EC4899",
-    "#14B8A6", "#F97316", "#6366F1"
-];
-
+const COLORS = ["#FF6384","#36A2EB","#FFCE56","#4BC0C0","#9966FF","#FF9F40","#C9CBCF","#7BC67E","#E77C8E","#A78BFA","#F59E0B","#10B981","#EF4444","#8B5CF6","#EC4899","#14B8A6","#F97316","#6366F1"];
 function fmt(n) { return Math.round(n).toLocaleString("ru-RU"); }
 function escHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
-
-// ─── Tabs ────────────────────────────────────────────────
 const loaded = {};
+
+// Tabs
 document.querySelectorAll(".tab").forEach(tab => {
     tab.addEventListener("click", () => {
         document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
         document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
         tab.classList.add("active");
         document.getElementById("tab-" + tab.dataset.tab).classList.add("active");
-
         const t = tab.dataset.tab;
         if (t === "transactions" && !loaded.tx) loadTransactions();
         if (t === "budgets" && !loaded.budgets) loadBudgets();
@@ -357,389 +264,226 @@ document.querySelectorAll(".tab").forEach(tab => {
     });
 });
 
-// ─── API fetch ───────────────────────────────────────────
-async function api(path) {
-    const res = await fetch(path, { headers: API_HEADERS });
+async function api(path, opts) {
+    const res = await fetch(path, { headers: API_HEADERS, ...opts });
     if (!res.ok) throw new Error("API " + res.status);
     return res.json();
 }
 
-// ─── Dashboard ───────────────────────────────────────────
-let catChart = null;
+// ─── Analytics (День/Неделя/Месяц) ──────────────────────
+let anChart = null;
+let currentPeriod = "month";
 
-async function loadDashboard() {
+document.querySelectorAll(".period-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".period-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPeriod = btn.dataset.period;
+        loadAnalytics(currentPeriod);
+    });
+});
+
+async function loadAnalytics(period) {
+    period = period || "month";
+    document.getElementById("an-loading").style.display = "block";
+    document.getElementById("an-content").style.display = "none";
     try {
-        const [summary, balance] = await Promise.all([
-            api("/api/summary/month"), api("/api/balance"),
-        ]);
-        document.getElementById("period-label").textContent = summary.period || "Текущий месяц";
+        const d = await api("/api/analytics?period=" + period);
+        document.getElementById("period-label").textContent = d.label || "";
+        document.getElementById("an-label").textContent = "Расходы — " + d.label;
+        document.getElementById("an-total").textContent = fmt(d.total_expenses) + " руб.";
+        document.getElementById("an-income").textContent = "+" + fmt(d.total_income) + " руб.";
+        const balEl = document.getElementById("an-balance");
+        balEl.textContent = fmt(d.balance) + " руб.";
+        balEl.className = "card-value " + (d.balance >= 0 ? "positive" : "negative");
+        document.getElementById("an-count").textContent = d.tx_count;
 
-        const cats = (summary.by_category || []).filter(c => c.category !== "Доход");
-        const total = cats.reduce((s, c) => s + c.total, 0);
-        document.getElementById("month-total").textContent = fmt(total) + " руб.";
-
-        const mi = balance.month_income || 0;
-        const mb = balance.month_balance || 0;
-        document.getElementById("month-income").textContent = "+" + fmt(mi) + " руб.";
-        const balEl = document.getElementById("month-balance");
-        balEl.textContent = fmt(mb) + " руб.";
-        balEl.className = "card-value " + (mb >= 0 ? "positive" : "negative");
-
+        const cats = d.by_category || [];
         if (cats.length > 0) {
-            const ctx = document.getElementById("catChart").getContext("2d");
-            if (catChart) catChart.destroy();
-            catChart = new Chart(ctx, {
+            const ctx = document.getElementById("anChart").getContext("2d");
+            if (anChart) anChart.destroy();
+            anChart = new Chart(ctx, {
                 type: "doughnut",
-                data: {
-                    labels: cats.map(c => c.category),
-                    datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS.slice(0, cats.length), borderWidth: 2,
-                        borderColor: getComputedStyle(document.body).getPropertyValue("--tg-theme-bg-color") || "#fff" }]
-                },
-                options: {
-                    responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.label + ": " + fmt(ctx.raw) + " руб." } } },
-                    cutout: "60%",
-                }
+                data: { labels: cats.map(c => c.category), datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS.slice(0, cats.length), borderWidth: 2, borderColor: getComputedStyle(document.body).getPropertyValue("--tg-theme-bg-color") || "#fff" }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.label + ": " + fmt(c.raw) + " руб." } } }, cutout: "60%" }
             });
-            document.getElementById("cat-list").innerHTML = cats.map((c, i) => `
-                <div class="cat-item">
-                    <span class="cat-dot" style="background:${COLORS[i % COLORS.length]}"></span>
-                    <span class="cat-name">${c.category}</span>
-                    <span class="cat-amount">${fmt(c.total)} руб.</span>
-                    <span class="cat-pct">${c.percent}%</span>
-                </div>
-            `).join("");
+            document.getElementById("an-cats").innerHTML = cats.map((c, i) => `<div class="cat-item"><span class="cat-dot" style="background:${COLORS[i % COLORS.length]}"></span><span class="cat-name">${c.category}</span><span class="cat-amount">${fmt(c.total)} руб.</span><span class="cat-pct">${c.percent}%</span></div>`).join("");
+        } else {
+            document.getElementById("an-cats").innerHTML = '<div class="empty" style="padding:16px">Нет расходов</div>';
+            if (anChart) { anChart.destroy(); anChart = null; }
         }
-        document.getElementById("dash-loading").style.display = "none";
-        document.getElementById("dash-content").style.display = "block";
+
+        const top = d.top_expenses || [];
+        document.getElementById("an-top").innerHTML = top.length ? top.map(t => `<div class="top-item"><span>${escHtml(t.desc)}</span><span style="font-weight:600">${fmt(t.amount)} руб.</span></div>`).join("") : '<div style="padding:8px;color:var(--tg-theme-hint-color,#999);font-size:13px">Нет данных</div>';
+
+        document.getElementById("an-loading").style.display = "none";
+        document.getElementById("an-content").style.display = "block";
     } catch (e) {
-        document.getElementById("dash-loading").innerHTML = '<div class="empty">Ошибка загрузки: ' + e.message + '</div>';
+        document.getElementById("an-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
     }
 }
 
 // ─── Transactions ────────────────────────────────────────
 async function loadTransactions() {
     try {
-        const txns = await api("/api/transactions");
-        loaded.tx = true;
-        if (!txns.length) {
-            document.getElementById("tx-loading").style.display = "none";
-            document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>';
-            return;
-        }
+        const txns = await api("/api/transactions"); loaded.tx = true;
+        if (!txns.length) { document.getElementById("tx-loading").style.display = "none"; document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; return; }
         document.getElementById("tx-loading").style.display = "none";
         document.getElementById("tx-list").innerHTML = txns.map(t => {
             const date = new Date(t.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
             const isIncome = t.amount < 0;
             const amt = isIncome ? ("+" + fmt(Math.abs(t.amount))) : fmt(t.amount);
-            return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${escHtml(t.raw_description.substring(0, 50))}</div>
-                <div class="tx-meta"><span class="tx-tag">${escHtml(t.category)}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div>
-                <div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div></div>`;
+            return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${escHtml(t.raw_description.substring(0, 50))}</div><div class="tx-meta"><span class="tx-tag">${escHtml(t.category)}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div><div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div></div>`;
         }).join("");
-    } catch (e) {
-        document.getElementById("tx-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { document.getElementById("tx-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
 // ─── Budgets ─────────────────────────────────────────────
 async function loadBudgets() {
     try {
-        const budgets = await api("/api/budgets");
-        loaded.budgets = true;
-        if (!budgets.length) {
-            document.getElementById("budget-loading").style.display = "none";
-            document.getElementById("budget-list").innerHTML = '<div class="empty">Бюджеты не установлены.<br>Используйте /budget в боте.</div>';
-            return;
-        }
+        const budgets = await api("/api/budgets"); loaded.budgets = true;
+        if (!budgets.length) { document.getElementById("budget-loading").style.display = "none"; document.getElementById("budget-list").innerHTML = '<div class="empty">Бюджеты не установлены.<br>Используйте /budget в боте.</div>'; return; }
         document.getElementById("budget-loading").style.display = "none";
         document.getElementById("budget-list").innerHTML = budgets.map(b => {
-            const pct = Math.min(b.percent, 100);
-            let color = "#34c759";
-            if (b.percent >= 90) color = "#ff3b30";
-            else if (b.percent >= 70) color = "#ff9f0a";
-            return `<div class="budget-item card"><div class="budget-header"><span>${escHtml(b.category)}</span>
-                <span>${fmt(b.spent)} / ${fmt(b.monthly_limit)} руб.</span></div>
-                <div class="budget-bar-bg"><div class="budget-bar-fill" style="width:${pct}%; background:${color}"></div></div>
-                <div class="budget-pct">${b.percent.toFixed(1)}% использовано</div></div>`;
+            const pct = Math.min(b.percent, 100); let color = "#34c759"; if (b.percent >= 90) color = "#ff3b30"; else if (b.percent >= 70) color = "#ff9f0a";
+            return `<div class="budget-item card"><div class="budget-header"><span>${escHtml(b.category)}</span><span>${fmt(b.spent)} / ${fmt(b.monthly_limit)} руб.</span></div><div class="budget-bar-bg"><div class="budget-bar-fill" style="width:${pct}%; background:${color}"></div></div><div class="budget-pct">${b.percent.toFixed(1)}% использовано</div></div>`;
         }).join("");
-    } catch (e) {
-        document.getElementById("budget-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { document.getElementById("budget-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
 // ─── Goals ───────────────────────────────────────────────
 async function loadGoals() {
     try {
-        const goals = await api("/api/goals");
-        loaded.goals = true;
+        const goals = await api("/api/goals"); loaded.goals = true;
         document.getElementById("goals-loading").style.display = "none";
-        if (!goals.length) {
-            document.getElementById("goals-list").innerHTML = '<div class="empty">Нет целей.<br>Используйте /goal в боте.</div>';
-            return;
-        }
+        if (!goals.length) { document.getElementById("goals-list").innerHTML = '<div class="empty">Нет целей.<br>Используйте /goal в боте.</div>'; return; }
         document.getElementById("goals-list").innerHTML = goals.map(g => {
             const pct = Math.min(g.percent, 100);
-            const deadlineStr = g.deadline ? "Дедлайн: " + new Date(g.deadline).toLocaleDateString("ru-RU") : "";
-            const forecastStr = g.forecast ? "Прогноз: " + new Date(g.forecast).toLocaleDateString("ru-RU") : "";
-            return `<div class="card goal-card">
-                <div class="goal-name">${escHtml(g.name)}</div>
-                <div class="goal-info">${fmt(g.saved_amount)} / ${fmt(g.target_amount)} руб.</div>
-                <div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%"></div></div>
-                <div class="goal-footer">
-                    <span>${g.percent.toFixed(1)}%</span>
-                    <span>${deadlineStr || forecastStr || "Осталось: " + fmt(g.remaining) + " руб."}</span>
-                </div>
-            </div>`;
+            const info2 = g.deadline ? "Дедлайн: " + new Date(g.deadline).toLocaleDateString("ru-RU") : (g.forecast ? "Прогноз: " + new Date(g.forecast).toLocaleDateString("ru-RU") : "Осталось: " + fmt(g.remaining) + " руб.");
+            return `<div class="card goal-card"><div class="goal-name">${escHtml(g.name)}</div><div class="goal-info">${fmt(g.saved_amount)} / ${fmt(g.target_amount)} руб.</div><div class="goal-bar-bg"><div class="goal-bar-fill" style="width:${pct}%"></div></div><div class="goal-footer"><span>${g.percent.toFixed(1)}%</span><span>${info2}</span></div></div>`;
         }).join("");
-    } catch (e) {
-        document.getElementById("goals-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
-    }
+    } catch (e) { document.getElementById("goals-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
-// ─── Subscriptions ───────────────────────────────────────
+// ─── Subscriptions (with Renew & Set Date) ───────────────
 async function loadSubscriptions() {
     try {
-        const data = await api("/api/subscriptions");
-        loaded.subs = true;
+        const data = await api("/api/subscriptions"); loaded.subs = true;
         document.getElementById("subs-loading").style.display = "none";
         const subs = data.subscriptions || [];
-        if (!subs.length) {
-            document.getElementById("subs-content").innerHTML = '<div class="empty">Нет подписок.<br>Используйте /sub в боте.</div>';
-            return;
-        }
+        if (!subs.length) { document.getElementById("subs-content").innerHTML = '<div class="empty">Нет подписок и запланированных платежей.<br>Используйте /sub в боте.</div>'; return; }
         const freqLabel = { monthly: "мес.", yearly: "год", weekly: "нед." };
         document.getElementById("subs-content").innerHTML = `
-            <div class="card"><div class="card-title">Итого в месяц</div>
-            <div class="sub-total">${fmt(data.total_monthly)} руб.</div></div>
+            <div class="card"><div class="card-title">Итого в месяц</div><div class="sub-total">${fmt(data.total_monthly)} руб.</div></div>
             ${subs.map(s => {
-                let dueClass = "ok";
-                if (s.days_until <= 3) dueClass = "soon";
-                else if (s.days_until <= 7) dueClass = "warning";
+                let dueClass = "ok"; if (s.days_until <= 3) dueClass = "soon"; else if (s.days_until <= 7) dueClass = "warning";
                 const dueText = s.days_until <= 0 ? "Сегодня!" : "Через " + s.days_until + " дн.";
-                return `<div class="sub-item"><div><div class="sub-name">${escHtml(s.name)}</div>
-                    <div class="sub-meta">${fmt(s.amount)} руб. / ${freqLabel[s.frequency] || s.frequency}</div></div>
-                    <div class="sub-right"><div class="sub-amount">${fmt(s.monthly_cost)} руб./мес.</div>
-                    <div class="sub-due ${dueClass}">${dueText}</div></div></div>`;
-            }).join("")}
-        `;
-    } catch (e) {
-        document.getElementById("subs-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
-    }
+                return `<div class="sub-item">
+                    <div class="sub-row"><div><div class="sub-name">${escHtml(s.name)}</div><div class="sub-meta">${fmt(s.amount)} руб. / ${freqLabel[s.frequency] || s.frequency}</div></div>
+                    <div class="sub-right"><div class="sub-amount">${fmt(s.monthly_cost)} руб./мес.</div><div class="sub-due ${dueClass}">${dueText}</div></div></div>
+                    <div class="sub-actions">
+                        <button class="sub-btn sub-btn-renew" onclick="renewSub(${s.id}, '${s.frequency}')">Продлить</button>
+                        <button class="sub-btn sub-btn-date" onclick="toggleDatePicker(${s.id})">Установить дату</button>
+                    </div>
+                    <div class="sub-date-picker" id="dp-${s.id}">
+                        <input type="date" class="sub-date-input" id="di-${s.id}" value="${s.next_payment}">
+                        <button class="sub-date-save" onclick="saveDateSub(${s.id})">OK</button>
+                    </div>
+                </div>`;
+            }).join("")}`;
+    } catch (e) { document.getElementById("subs-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
-// ─── Calendar (GitHub heatmap) ───────────────────────────
+async function renewSub(subId, freq) {
+    const days = { monthly: 30, yearly: 365, weekly: 7 }[freq] || 30;
+    const nd = new Date(); nd.setDate(nd.getDate() + days);
+    const newDate = nd.toISOString().slice(0, 10);
+    try {
+        await api("/api/subscriptions/renew", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id: subId, next_payment: newDate }) });
+        loaded.subs = false; loadSubscriptions();
+    } catch (e) { alert("Ошибка продления"); }
+}
+
+function toggleDatePicker(id) {
+    document.getElementById("dp-" + id).classList.toggle("show");
+}
+
+async function saveDateSub(subId) {
+    const newDate = document.getElementById("di-" + subId).value;
+    if (!newDate) return;
+    try {
+        await api("/api/subscriptions/renew", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id: subId, next_payment: newDate }) });
+        loaded.subs = false; loadSubscriptions();
+    } catch (e) { alert("Ошибка сохранения даты"); }
+}
+
+// ─── Calendar ───────────────────────────────────────────
 async function loadCalendar() {
     try {
-        const daily = await api("/api/calendar");
-        loaded.cal = true;
+        const daily = await api("/api/calendar"); loaded.cal = true;
         document.getElementById("cal-loading").style.display = "none";
-
-        // Build lookup: date -> total
-        const lookup = {};
-        let maxVal = 0;
-        daily.forEach(d => {
-            lookup[d.date] = d.total;
-            if (d.total > maxVal) maxVal = d.total;
-        });
-
-        const HEAT_COLORS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
-        function heatColor(val) {
-            if (!val || val <= 0) return HEAT_COLORS[0];
-            const ratio = val / maxVal;
-            if (ratio < 0.25) return HEAT_COLORS[1];
-            if (ratio < 0.5) return HEAT_COLORS[2];
-            if (ratio < 0.75) return HEAT_COLORS[3];
-            return HEAT_COLORS[4];
-        }
-
-        // Build 52-week grid ending today
-        const today = new Date();
-        const weeks = [];
-        const startDate = new Date(today);
-        startDate.setDate(startDate.getDate() - 364);
-        // Align to Monday
-        while (startDate.getDay() !== 1) startDate.setDate(startDate.getDate() - 1);
-
-        let cur = new Date(startDate);
-        let week = [];
-        while (cur <= today) {
-            week.push(new Date(cur));
-            if (week.length === 7) {
-                weeks.push(week);
-                week = [];
-            }
-            cur.setDate(cur.getDate() + 1);
-        }
-        if (week.length) weeks.push(week);
-
-        // Month labels
-        const monthNames = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
-        let monthLabels = '<div class="heatmap-months">';
-        let lastMonth = -1;
-        weeks.forEach((w, i) => {
-            const m = w[0].getMonth();
-            if (m !== lastMonth) {
-                monthLabels += `<span style="margin-left:${i > 0 ? '0' : '0'}px; width:${16 * Math.min(4, weeks.length - i)}px">${monthNames[m]}</span>`;
-                lastMonth = m;
-            }
-        });
-        monthLabels += '</div>';
-
-        // Grid
-        let grid = '<div class="heatmap-grid">';
-        grid += '<div class="heatmap-days"><span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span></div>';
-        weeks.forEach(w => {
-            grid += '<div class="heatmap-col">';
-            for (let i = 0; i < 7; i++) {
-                if (i < w.length) {
-                    const d = w[i];
-                    const ds = d.toISOString().slice(0, 10);
-                    const val = lookup[ds] || 0;
-                    const title = d.toLocaleDateString("ru-RU") + ": " + fmt(val) + " руб.";
-                    grid += `<div class="heatmap-cell" style="background:${heatColor(val)}" data-date="${ds}" title="${title}"></div>`;
-                } else {
-                    grid += '<div style="width:14px;height:14px"></div>';
-                }
-            }
-            grid += '</div>';
-        });
-        grid += '</div>';
-
-        // Legend
-        const legend = `<div class="heatmap-legend">Меньше ${HEAT_COLORS.map(c => `<div class="heatmap-legend-cell" style="background:${c}"></div>`).join("")} Больше</div>`;
-
-        document.getElementById("cal-content").innerHTML = `
-            <div class="card"><div class="card-title">Расходы за год</div>
-            <div class="heatmap-wrapper">${monthLabels}${grid}</div>${legend}</div>
-            <div class="cal-day-detail" id="cal-day-detail"></div>`;
-
-        // Click handler
-        document.getElementById("cal-content").addEventListener("click", async (e) => {
-            const cell = e.target.closest(".heatmap-cell");
-            if (!cell) return;
-            const dateStr = cell.dataset.date;
-            const detailEl = document.getElementById("cal-day-detail");
-            detailEl.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
-            try {
-                const txns = await api("/api/calendar/day?date=" + dateStr);
-                if (!txns.length) {
-                    detailEl.innerHTML = `<div class="card"><div class="cal-day-title">${new Date(dateStr).toLocaleDateString("ru-RU")}</div><div class="empty" style="padding:16px">Нет расходов</div></div>`;
-                    return;
-                }
-                const total = txns.reduce((s, t) => s + Math.abs(t.amount), 0);
-                detailEl.innerHTML = `<div class="card"><div class="cal-day-title">${new Date(dateStr).toLocaleDateString("ru-RU")} — ${fmt(total)} руб.</div>
-                    ${txns.map(t => `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${escHtml(t.raw_description.substring(0, 40))}</div>
-                    <div class="tx-meta"><span class="tx-tag">${escHtml(t.category)}</span></div></div>
-                    <div class="tx-amount">${fmt(Math.abs(t.amount))} руб.</div></div>`).join("")}</div>`;
-            } catch (err) {
-                detailEl.innerHTML = '<div class="empty">Ошибка загрузки</div>';
-            }
-        });
-    } catch (e) {
-        document.getElementById("cal-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
-    }
+        const lookup = {}; let maxVal = 0;
+        daily.forEach(d => { lookup[d.date] = d.total; if (d.total > maxVal) maxVal = d.total; });
+        const HC = ["#ebedf0","#9be9a8","#40c463","#30a14e","#216e39"];
+        function hc(v) { if (!v||v<=0) return HC[0]; const r=v/maxVal; if(r<0.25)return HC[1]; if(r<0.5)return HC[2]; if(r<0.75)return HC[3]; return HC[4]; }
+        const today = new Date(); const weeks = []; const sd = new Date(today); sd.setDate(sd.getDate()-364);
+        while(sd.getDay()!==1) sd.setDate(sd.getDate()-1);
+        let c=new Date(sd), w=[];
+        while(c<=today){w.push(new Date(c)); if(w.length===7){weeks.push(w);w=[];} c.setDate(c.getDate()+1);}
+        if(w.length)weeks.push(w);
+        const mn=["Янв","Фев","Мар","Апр","Май","Июн","Июл","Авг","Сен","Окт","Ноя","Дек"];
+        let ml='<div class="heatmap-months">'; let lm=-1;
+        weeks.forEach((w,i)=>{const m=w[0].getMonth();if(m!==lm){ml+=`<span style="width:${16*Math.min(4,weeks.length-i)}px">${mn[m]}</span>`;lm=m;}});
+        ml+='</div>';
+        let g='<div class="heatmap-grid"><div class="heatmap-days"><span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span></div>';
+        weeks.forEach(w=>{g+='<div class="heatmap-col">';for(let i=0;i<7;i++){if(i<w.length){const d=w[i],ds=d.toISOString().slice(0,10),v=lookup[ds]||0;g+=`<div class="heatmap-cell" style="background:${hc(v)}" data-date="${ds}" title="${d.toLocaleDateString("ru-RU")}: ${fmt(v)} руб."></div>`;}else{g+='<div style="width:14px;height:14px"></div>';}}g+='</div>';});
+        g+='</div>';
+        const leg=`<div class="heatmap-legend">Меньше ${HC.map(c=>`<div class="heatmap-legend-cell" style="background:${c}"></div>`).join("")} Больше</div>`;
+        document.getElementById("cal-content").innerHTML=`<div class="card"><div class="card-title">Расходы за год</div><div class="heatmap-wrapper">${ml}${g}</div>${leg}</div><div class="cal-day-detail" id="cal-day-detail"></div>`;
+        document.getElementById("cal-content").addEventListener("click", async(e)=>{
+            const cell=e.target.closest(".heatmap-cell"); if(!cell)return; const ds=cell.dataset.date;
+            const det=document.getElementById("cal-day-detail"); det.innerHTML='<div class="loading"><div class="spinner"></div></div>';
+            try{const txns=await api("/api/calendar/day?date="+ds);
+            if(!txns.length){det.innerHTML=`<div class="card"><div class="cal-day-title">${new Date(ds).toLocaleDateString("ru-RU")}</div><div class="empty" style="padding:16px">Нет расходов</div></div>`;return;}
+            const total=txns.reduce((s,t)=>s+Math.abs(t.amount),0);
+            det.innerHTML=`<div class="card"><div class="cal-day-title">${new Date(ds).toLocaleDateString("ru-RU")} — ${fmt(total)} руб.</div>${txns.map(t=>`<div class="tx-item"><div class="tx-left"><div class="tx-desc">${escHtml(t.raw_description.substring(0,40))}</div><div class="tx-meta"><span class="tx-tag">${escHtml(t.category)}</span></div></div><div class="tx-amount">${fmt(Math.abs(t.amount))} руб.</div></div>`).join("")}</div>`;}catch(err){det.innerHTML='<div class="empty">Ошибка</div>';}});
+    } catch(e){document.getElementById("cal-loading").innerHTML='<div class="empty">Ошибка: '+e.message+'</div>';}
 }
 
 // ─── Challenges ──────────────────────────────────────────
 async function loadChallenges() {
     try {
-        const data = await api("/api/challenges");
-        loaded.ch = true;
+        const data = await api("/api/challenges"); loaded.ch = true;
         document.getElementById("ch-loading").style.display = "none";
-
-        const typeNames = { daily_limit: "Лимит/день", no_category: "Без категории", total_limit: "Лимит за период" };
-
-        let html = `<div class="card points-card"><div class="points-value">${data.total_points || 0}</div><div class="points-label">очков</div></div>`;
-
-        if (data.active.length) {
-            html += '<div class="section-title">Активные</div>';
-            html += data.active.map(ch => {
-                const pct = Math.min(Math.max(ch.progress_pct, 0), 100);
-                let barColor = "#2481cc";
-                if (pct >= 80) barColor = "#34c759";
-                else if (pct < 30) barColor = "#ff3b30";
-                return `<div class="card challenge-card">
-                    <div class="ch-header"><span class="ch-name">${typeNames[ch.type] || ch.type}</span>
-                    <span class="ch-days">${ch.days_left} дн. осталось</span></div>
-                    <div class="ch-detail">${escHtml(ch.detail)}</div>
-                    <div class="ch-bar-bg"><div class="ch-bar-fill" style="width:${pct}%; background:${barColor}"></div></div>
-                </div>`;
-            }).join("");
-        } else {
-            html += '<div class="empty" style="padding:20px">Нет активных челленджей.<br>Создайте через /challenge в боте.</div>';
-        }
-
-        if (data.achievements.length) {
-            html += '<div class="section-title">Достижения</div>';
-            html += data.achievements.map(a => `<span class="achievement-item">${escHtml(a.name)} (+${a.points})</span>`).join("");
-        }
-
-        document.getElementById("ch-content").innerHTML = html;
-    } catch (e) {
-        document.getElementById("ch-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
-    }
+        const tn = { daily_limit:"Лимит/день", no_category:"Без категории", total_limit:"Лимит за период" };
+        let h = `<div class="card points-card"><div class="points-value">${data.total_points||0}</div><div class="points-label">очков</div></div>`;
+        if(data.active.length){h+='<div class="section-title">Активные</div>';h+=data.active.map(ch=>{const p=Math.min(Math.max(ch.progress_pct,0),100);let bc="#2481cc";if(p>=80)bc="#34c759";else if(p<30)bc="#ff3b30";return`<div class="card challenge-card"><div class="ch-header"><span class="ch-name">${tn[ch.type]||ch.type}</span><span class="ch-days">${ch.days_left} дн.</span></div><div class="ch-detail">${escHtml(ch.detail)}</div><div class="ch-bar-bg"><div class="ch-bar-fill" style="width:${p}%;background:${bc}"></div></div></div>`;}).join("");}
+        else{h+='<div class="empty" style="padding:20px">Нет активных челленджей.<br>Создайте через /challenge в боте.</div>';}
+        if(data.achievements.length){h+='<div class="section-title">Достижения</div>';h+=data.achievements.map(a=>`<span class="achievement-item">${escHtml(a.name)} (+${a.points})</span>`).join("");}
+        document.getElementById("ch-content").innerHTML = h;
+    } catch(e){document.getElementById("ch-loading").innerHTML='<div class="empty">Ошибка: '+e.message+'</div>';}
 }
 
 // ─── Converter ───────────────────────────────────────────
 let allRates = {};
-
 async function loadConverter() {
     try {
-        const data = await api("/api/rates");
-        loaded.conv = true;
-        document.getElementById("conv-loading").style.display = "none";
-        allRates = data.all || {};
-
-        const popular = data.popular || {};
-        const rateCards = Object.entries(popular).map(([code, r]) =>
-            `<div class="card rate-card"><div class="rate-code">${code}</div><div class="rate-value">${r.rate.toFixed(2)} руб.</div></div>`
-        ).join("");
-
-        // Build currency options
-        const opts = ['<option value="RUB">RUB</option>'];
-        Object.keys(allRates).sort().forEach(c => {
-            opts.push(`<option value="${c}">${c}</option>`);
-        });
-        const optionsHtml = opts.join("");
-
-        document.getElementById("conv-content").innerHTML = `
-            <div class="card"><div class="card-title">Популярные курсы ЦБ</div>
-            <div class="rate-grid">${rateCards}</div></div>
-            <div class="card"><div class="card-title">Конвертер</div>
-            <div class="conv-form">
-                <div class="conv-row">
-                    <input type="number" id="conv-amount" class="conv-input" placeholder="Сумма" value="100">
-                    <select id="conv-from" class="conv-select">${optionsHtml.replace('value="USD"', 'value="USD" selected')}</select>
-                </div>
-                <div class="conv-row">
-                    <div class="conv-input" style="text-align:center;color:var(--tg-theme-hint-color,#999);border:none;padding:4px">&#8594;</div>
-                    <select id="conv-to" class="conv-select">${optionsHtml}</select>
-                </div>
-                <button class="conv-btn" onclick="doConvert()">Конвертировать</button>
-            </div>
-            <div id="conv-result"></div></div>
-        `;
-    } catch (e) {
-        document.getElementById("conv-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>';
-    }
+        const data = await api("/api/rates"); loaded.conv = true;
+        document.getElementById("conv-loading").style.display = "none"; allRates = data.all || {};
+        const pop = data.popular || {};
+        const rc = Object.entries(pop).map(([c,r])=>`<div class="card rate-card"><div class="rate-code">${c}</div><div class="rate-value">${r.rate.toFixed(2)} руб.</div></div>`).join("");
+        const opts=['<option value="RUB">RUB</option>']; Object.keys(allRates).sort().forEach(c=>{opts.push(`<option value="${c}">${c}</option>`);});const oh=opts.join("");
+        document.getElementById("conv-content").innerHTML=`<div class="card"><div class="card-title">Курсы ЦБ</div><div class="rate-grid">${rc}</div></div><div class="card"><div class="card-title">Конвертер</div><div class="conv-form"><div class="conv-row"><input type="number" id="conv-amount" class="conv-input" placeholder="Сумма" value="100"><select id="conv-from" class="conv-select">${oh.replace('value="USD"','value="USD" selected')}</select></div><div class="conv-row"><div class="conv-input" style="text-align:center;color:var(--tg-theme-hint-color,#999);border:none;padding:4px">&#8594;</div><select id="conv-to" class="conv-select">${oh}</select></div><button class="conv-btn" onclick="doConvert()">Конвертировать</button></div><div id="conv-result"></div></div>`;
+    } catch(e){document.getElementById("conv-loading").innerHTML='<div class="empty">Ошибка: '+e.message+'</div>';}
 }
-
 async function doConvert() {
-    const amount = document.getElementById("conv-amount").value;
-    const from = document.getElementById("conv-from").value;
-    const to = document.getElementById("conv-to").value;
-    const resultEl = document.getElementById("conv-result");
-    resultEl.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
-    try {
-        const data = await api(`/api/convert?amount=${amount}&from=${from}&to=${to}`);
-        resultEl.innerHTML = `<div class="conv-result">${fmt(data.amount)} ${data.from} = ${data.result.toLocaleString("ru-RU", {minimumFractionDigits: 2})} ${data.to}</div>`;
-    } catch (e) {
-        resultEl.innerHTML = '<div class="empty">Ошибка конвертации</div>';
-    }
+    const a=document.getElementById("conv-amount").value,f=document.getElementById("conv-from").value,t=document.getElementById("conv-to").value,r=document.getElementById("conv-result");
+    r.innerHTML='<div class="loading"><div class="spinner"></div></div>';
+    try{const d=await api(`/api/convert?amount=${a}&from=${f}&to=${t}`);r.innerHTML=`<div class="conv-result">${fmt(d.amount)} ${d.from} = ${d.result.toLocaleString("ru-RU",{minimumFractionDigits:2})} ${d.to}</div>`;}catch(e){r.innerHTML='<div class="empty">Ошибка</div>';}
 }
 
-// ─── Start ───────────────────────────────────────────────
-loadDashboard();
+// Start
+loadAnalytics("month");
 </script>
 </body>
 </html>
