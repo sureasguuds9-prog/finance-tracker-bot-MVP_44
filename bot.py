@@ -1128,6 +1128,127 @@ async def _save_multiple_expenses(message: Message, items: list[dict]):
     await message.answer("\n".join(lines), parse_mode="HTML", reply_markup=keyboard)
 
 
+# ─── Broadcast (рассылка обновлений) ──────────────────────
+
+
+@router.message(Command("broadcast"))
+async def cmd_broadcast(message: Message):
+    """Рассылка обновления всем пользователям.
+
+    Только для админа (ADMIN_ID в .env).
+    Использование: /broadcast Текст сообщения
+    Можно ответить на фото (reply) — тогда фото + текст отправится всем.
+    """
+    if not ADMIN_ID or message.from_user.id != ADMIN_ID:
+        await message.answer("⛔ Эта команда доступна только администратору.")
+        return
+
+    text = message.text.replace("/broadcast", "", 1).strip() if message.text else ""
+
+    # Если ответ на фото — отправим фото + подпись
+    photo = None
+    if message.reply_to_message and message.reply_to_message.photo:
+        photo = message.reply_to_message.photo[-1].file_id
+        if not text:
+            text = message.reply_to_message.caption or ""
+
+    if not text and not photo:
+        await message.answer(
+            "Формат: /broadcast Текст обновления\n\n"
+            "Или ответьте (reply) на картинку и напишите /broadcast Описание — "
+            "тогда всем придёт картинка с текстом.\n\n"
+            "Пример:\n<code>/broadcast 🚀 Обновление v2.5!\n"
+            "• Портфель вкладов\n"
+            "• Пагинация операций\n"
+            "• Новый дизайн навигации</code>",
+            parse_mode="HTML",
+        )
+        return
+
+    user_ids = get_all_user_ids()
+    if not user_ids:
+        await message.answer("Нет пользователей для рассылки.")
+        return
+
+    sent, failed = 0, 0
+    header = "📢 <b>Обновление Smart Finance Tracker</b>\n\n"
+    full_text = header + text
+
+    for uid in user_ids:
+        try:
+            if photo:
+                await bot.send_photo(uid, photo, caption=full_text, parse_mode="HTML")
+            else:
+                await bot.send_message(uid, full_text, parse_mode="HTML")
+            sent += 1
+        except Exception:
+            failed += 1
+        await asyncio.sleep(0.05)  # Rate limiting
+
+    await message.answer(
+        f"✅ Рассылка завершена!\n"
+        f"Доставлено: {sent}\n"
+        f"Не доставлено: {failed}\n"
+        f"Всего пользователей: {len(user_ids)}"
+    )
+
+
+# ─── Новости / Changelog ──────────────────────────────────
+
+
+APP_NEWS = [
+    {
+        "version": "3.0",
+        "date": "2026-03-11",
+        "items": [
+            "📝 Запись расходов и доходов прямо в Mini App",
+            "✏️ Редактирование и удаление операций в Mini App",
+            "📅 Фильтр операций по дате",
+            "🏦 Портфель вкладов сохраняется на сервере",
+            "📋 Заметки к операциям",
+            "✅ Улучшенные формы с валидацией",
+            "📂 Категории загружаются с сервера",
+        ],
+    },
+    {
+        "version": "2.5",
+        "date": "2026-03-09",
+        "items": [
+            "📊 Тренды и прогнозы расходов",
+            "💡 AI-рекомендации по экономии",
+            "🔔 Уведомления о подписках и бюджетах",
+            "🏦 Калькулятор вкладов",
+            "📄 Пагинация операций (15 на страницу)",
+            "📢 Рассылка обновлений (broadcast)",
+        ],
+    },
+    {
+        "version": "2.0",
+        "date": "2026-03-06",
+        "items": [
+            "🌐 Mini App — аналитика в браузере",
+            "🎯 Цели накопления",
+            "💳 Управление подписками",
+            "📊 Бюджеты по категориям",
+            "🏆 Челленджи и достижения",
+        ],
+    },
+]
+
+
+@router.message(Command("news"))
+async def cmd_news(message: Message):
+    """Показать последние обновления приложения."""
+    lines = ["📰 <b>Что нового в Smart Finance Tracker</b>\n"]
+    for release in APP_NEWS:
+        lines.append(f"<b>v{release['version']}</b>  ({release['date']})")
+        for item in release["items"]:
+            lines.append(f"  • {item}")
+        lines.append("")
+    lines.append("Следите за обновлениями! 🚀")
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
 # ─── Обработка текстовых сообщений (парсинг трат) ───────────
 
 
@@ -1345,127 +1466,6 @@ def _format_summary(title: str, summary: dict) -> str:
         lines.append("Нет данных за этот период.")
 
     return "\n".join(lines)
-
-
-# ─── Broadcast (рассылка обновлений) ──────────────────────
-
-
-@router.message(Command("broadcast"))
-async def cmd_broadcast(message: Message):
-    """Рассылка обновления всем пользователям.
-
-    Только для админа (ADMIN_ID в .env).
-    Использование: /broadcast Текст сообщения
-    Можно ответить на фото (reply) — тогда фото + текст отправится всем.
-    """
-    if not ADMIN_ID or message.from_user.id != ADMIN_ID:
-        await message.answer("⛔ Эта команда доступна только администратору.")
-        return
-
-    text = message.text.replace("/broadcast", "", 1).strip() if message.text else ""
-
-    # Если ответ на фото — отправим фото + подпись
-    photo = None
-    if message.reply_to_message and message.reply_to_message.photo:
-        photo = message.reply_to_message.photo[-1].file_id
-        if not text:
-            text = message.reply_to_message.caption or ""
-
-    if not text and not photo:
-        await message.answer(
-            "Формат: /broadcast Текст обновления\n\n"
-            "Или ответьте (reply) на картинку и напишите /broadcast Описание — "
-            "тогда всем придёт картинка с текстом.\n\n"
-            "Пример:\n<code>/broadcast 🚀 Обновление v2.5!\n"
-            "• Портфель вкладов\n"
-            "• Пагинация операций\n"
-            "• Новый дизайн навигации</code>",
-            parse_mode="HTML",
-        )
-        return
-
-    user_ids = get_all_user_ids()
-    if not user_ids:
-        await message.answer("Нет пользователей для рассылки.")
-        return
-
-    sent, failed = 0, 0
-    header = "📢 <b>Обновление Smart Finance Tracker</b>\n\n"
-    full_text = header + text
-
-    for uid in user_ids:
-        try:
-            if photo:
-                await bot.send_photo(uid, photo, caption=full_text, parse_mode="HTML")
-            else:
-                await bot.send_message(uid, full_text, parse_mode="HTML")
-            sent += 1
-        except Exception:
-            failed += 1
-        await asyncio.sleep(0.05)  # Rate limiting
-
-    await message.answer(
-        f"✅ Рассылка завершена!\n"
-        f"Доставлено: {sent}\n"
-        f"Не доставлено: {failed}\n"
-        f"Всего пользователей: {len(user_ids)}"
-    )
-
-
-# ─── Новости / Changelog ──────────────────────────────────
-
-
-APP_NEWS = [
-    {
-        "version": "3.0",
-        "date": "2026-03-11",
-        "items": [
-            "📝 Запись расходов и доходов прямо в Mini App",
-            "✏️ Редактирование и удаление операций в Mini App",
-            "📅 Фильтр операций по дате",
-            "🏦 Портфель вкладов сохраняется на сервере",
-            "📋 Заметки к операциям",
-            "✅ Улучшенные формы с валидацией",
-            "📂 Категории загружаются с сервера",
-        ],
-    },
-    {
-        "version": "2.5",
-        "date": "2026-03-09",
-        "items": [
-            "📊 Тренды и прогнозы расходов",
-            "💡 AI-рекомендации по экономии",
-            "🔔 Уведомления о подписках и бюджетах",
-            "🏦 Калькулятор вкладов",
-            "📄 Пагинация операций (15 на страницу)",
-            "📢 Рассылка обновлений (broadcast)",
-        ],
-    },
-    {
-        "version": "2.0",
-        "date": "2026-03-06",
-        "items": [
-            "🌐 Mini App — аналитика в браузере",
-            "🎯 Цели накопления",
-            "💳 Управление подписками",
-            "📊 Бюджеты по категориям",
-            "🏆 Челленджи и достижения",
-        ],
-    },
-]
-
-
-@router.message(Command("news"))
-async def cmd_news(message: Message):
-    """Показать последние обновления приложения."""
-    lines = ["📰 <b>Что нового в Smart Finance Tracker</b>\n"]
-    for release in APP_NEWS:
-        lines.append(f"<b>v{release['version']}</b>  ({release['date']})")
-        for item in release["items"]:
-            lines.append(f"  • {item}")
-        lines.append("")
-    lines.append("Следите за обновлениями! 🚀")
-    await message.answer("\n".join(lines), parse_mode="HTML")
 
 
 # ─── Уведомления (фоновая задача) ─────────────────────────
