@@ -39,6 +39,10 @@ from database import (
     get_deposits,
     add_deposit,
     delete_deposit,
+    search_transactions,
+    get_alerts,
+    add_alert,
+    delete_alert,
 )
 from analytics import (
     get_summary_this_month,
@@ -1016,6 +1020,190 @@ async def handle_recommendations(request):
     return _json_response({"tips": tips})
 
 
+# ─── Search transactions ──────────────────────────────────
+
+
+async def handle_search_transactions(request):
+    """Поиск транзакций: GET /api/transactions/search?q=query."""
+    uid = request["user_id"]
+    query = request.query.get("q", "").strip()
+    if not query or len(query) < 2:
+        return _json_response({"error": "query too short"}, 400)
+    txns = await asyncio.to_thread(search_transactions, uid, query)
+    return _json_response(txns)
+
+
+# ─── Yearly report ────────────────────────────────────────
+
+
+async def handle_yearly_report(request):
+    """Годовой отчёт: GET /api/report/year?year=2026."""
+    uid = request["user_id"]
+    year = int(request.query.get("year", datetime.now().year))
+    start = f"{year}-01-01"
+    end = f"{year}-12-31"
+    txns = await asyncio.to_thread(get_transactions_by_period, start, end, uid)
+
+    expenses = [t for t in txns if t["amount"] > 0]
+    incomes = [t for t in txns if t["amount"] < 0]
+    total_exp = sum(t["amount"] for t in expenses)
+    total_inc = sum(abs(t["amount"]) for t in incomes)
+
+    # По месяцам
+    monthly = {}
+    for t in txns:
+        m = str(t["created_at"])[:7]  # YYYY-MM
+        if m not in monthly:
+            monthly[m] = {"expenses": 0, "income": 0, "count": 0}
+        if t["amount"] > 0:
+            monthly[m]["expenses"] += t["amount"]
+        else:
+            monthly[m]["income"] += abs(t["amount"])
+        monthly[m]["count"] += 1
+
+    months_data = []
+    for m in sorted(monthly.keys()):
+        d = monthly[m]
+        months_data.append({
+            "month": m,
+            "expenses": round(d["expenses"]),
+            "income": round(d["income"]),
+            "balance": round(d["income"] - d["expenses"]),
+            "count": d["count"],
+        })
+
+    # По категориям (расходы)
+    by_cat = {}
+    for t in expenses:
+        by_cat[t["category"]] = by_cat.get(t["category"], 0) + t["amount"]
+    categories = []
+    for cat, total in sorted(by_cat.items(), key=lambda x: -x[1]):
+        pct = round(total / max(total_exp, 1) * 100, 1)
+        categories.append({"category": cat, "total": round(total), "percent": pct})
+
+    # Рекорды
+    max_expense = max(expenses, key=lambda t: t["amount"]) if expenses else None
+    avg_daily = total_exp / max(1, (datetime.now() - datetime(year, 1, 1)).days) if year == datetime.now().year else total_exp / 365
+
+    # Лучший/худший месяц
+    best_month = min(months_data, key=lambda m: m["expenses"]) if months_data else None
+    worst_month = max(months_data, key=lambda m: m["expenses"]) if months_data else None
+
+    return _json_response({
+        "year": year,
+        "total_expenses": round(total_exp),
+        "total_income": round(total_inc),
+        "balance": round(total_inc - total_exp),
+        "tx_count": len(txns),
+        "avg_monthly_expenses": round(total_exp / max(len(months_data), 1)),
+        "avg_daily_expenses": round(avg_daily),
+        "by_month": months_data,
+        "by_category": categories,
+        "max_expense": {"desc": max_expense["raw_description"][:50], "amount": max_expense["amount"], "date": str(max_expense["created_at"])[:10]} if max_expense else None,
+        "best_month": best_month,
+        "worst_month": worst_month,
+    })
+
+
+# ─── Alerts (умные оповещения) ────────────────────────────
+
+
+async def handle_alerts(request):
+    """Получить алерты: GET /api/alerts."""
+    uid = request["user_id"]
+    alerts = await asyncio.to_thread(get_alerts, uid)
+
+    # Check each alert status
+    today = date.today()
+    result = []
+    for a in alerts:
+        rule = a["rule_type"]
+        threshold = a["threshold"]
+        category = a.get("category")
+        period = a.get("period", "month")
+
+        # Determine period range
+        if period == "week":
+            start = (today - timedelta(days=6)).isoformat()
+        elif period == "day":
+            start = today.isoformat()
+        else:
+            start = today.replace(day=1).isoformat()
+        end = today.isoformat()
+
+        txns = await asyncio.to_thread(get_transactions_by_period, start, end, uid)
+        expenses = [t for t in txns if t["amount"] > 0]
+
+        current = 0
+        triggered = False
+
+        if rule == "total_limit":
+            current = sum(t["amount"] for t in expenses)
+            triggered = current >= threshold
+        elif rule == "category_limit" and category:
+            current = sum(t["amount"] for t in expenses if t["category"] == category)
+            triggered = current >= threshold
+        elif rule == "single_tx":
+            max_tx = max((t["amount"] for t in expenses), default=0)
+            current = max_tx
+            triggered = max_tx >= threshold
+
+        result.append({
+            **{k: v for k, v in a.items() if k != "created_at"},
+            "created_at": str(a.get("created_at", "")),
+            "current": round(current),
+            "triggered": triggered,
+            "percent": round(current / max(threshold, 1) * 100, 1),
+        })
+
+    return _json_response(result)
+
+
+async def handle_add_alert(request):
+    """Создать алерт: POST /api/alerts."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    rule_type = body.get("rule_type", "").strip()
+    if rule_type not in ("total_limit", "category_limit", "single_tx"):
+        return _json_response({"error": "invalid rule_type"}, 400)
+
+    try:
+        threshold = float(body.get("threshold", 0))
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid threshold"}, 400)
+
+    if threshold <= 0:
+        return _json_response({"error": "threshold must be > 0"}, 400)
+
+    category = body.get("category") or None
+    period = body.get("period", "month")
+    if period not in ("day", "week", "month"):
+        period = "month"
+
+    aid = await asyncio.to_thread(add_alert, uid, rule_type, threshold, category, period)
+    return _json_response({"ok": True, "id": aid})
+
+
+async def handle_delete_alert(request):
+    """Удалить алерт: POST /api/alerts/delete."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    aid = body.get("id")
+    if not aid:
+        return _json_response({"error": "id required"}, 400)
+    ok = await asyncio.to_thread(delete_alert, uid, int(aid))
+    if not ok:
+        return _json_response({"error": "alert not found"}, 404)
+    return _json_response({"ok": True})
+
+
 # ─── App factory ──────────────────────────────────────────
 
 
@@ -1061,6 +1249,11 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_get("/api/deposits", handle_deposits)
     app.router.add_post("/api/deposits", handle_add_deposit)
     app.router.add_post("/api/deposits/delete", handle_delete_deposit)
+    app.router.add_get("/api/transactions/search", handle_search_transactions)
+    app.router.add_get("/api/report/year", handle_yearly_report)
+    app.router.add_get("/api/alerts", handle_alerts)
+    app.router.add_post("/api/alerts", handle_add_alert)
+    app.router.add_post("/api/alerts/delete", handle_delete_alert)
 
     return app
 

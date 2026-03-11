@@ -246,6 +246,34 @@ def init_db():
             )
         """)
 
+    # Таблица алертов
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS alerts (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                rule_type TEXT NOT NULL,
+                category TEXT,
+                threshold DOUBLE PRECISION NOT NULL,
+                period TEXT NOT NULL DEFAULT 'month',
+                enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS alerts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                rule_type TEXT NOT NULL,
+                category TEXT,
+                threshold DOUBLE PRECISION NOT NULL,
+                period TEXT NOT NULL DEFAULT 'month',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
     conn.commit()
     cur.close()
     conn.close()
@@ -389,6 +417,31 @@ def delete_transaction(tx_id: int, user_id: int = 0) -> bool:
     cur.close()
     conn.close()
     return deleted
+
+
+def search_transactions(user_id: int, query: str, limit: int = 50) -> list[dict]:
+    """Поиск по описанию и заметкам транзакций."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(
+            f"SELECT * FROM transactions WHERE user_id = {_ph()} "
+            f"AND (LOWER(raw_description) LIKE {_ph()} OR LOWER(notes) LIKE {_ph()} OR LOWER(category) LIKE {_ph()}) "
+            f"ORDER BY created_at DESC LIMIT {_ph()}",
+            (user_id, f"%{query.lower()}%", f"%{query.lower()}%", f"%{query.lower()}%", limit),
+        )
+    else:
+        cur = conn.cursor()
+        cur.execute(
+            f"SELECT * FROM transactions WHERE user_id = {_ph()} "
+            f"AND (LOWER(raw_description) LIKE {_ph()} OR LOWER(notes) LIKE {_ph()} OR LOWER(category) LIKE {_ph()}) "
+            f"ORDER BY created_at DESC LIMIT {_ph()}",
+            (user_id, f"%{query.lower()}%", f"%{query.lower()}%", f"%{query.lower()}%", limit),
+        )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 # ─── Бюджеты ──────────────────────────────────────────────────
@@ -843,6 +896,66 @@ def delete_deposit(user_id: int, deposit_id: int) -> bool:
     cur.execute(
         f"DELETE FROM deposits WHERE id = {_ph()} AND user_id = {_ph()}",
         (deposit_id, user_id),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
+
+
+# ─── Алерты ────────────────────────────────────────────────────
+
+
+def add_alert(user_id: int, rule_type: str, threshold: float,
+              category: str = None, period: str = "month") -> int:
+    """Создать правило алерта. Возвращает id."""
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO alerts (user_id, rule_type, category, threshold, period) "
+            f"VALUES ({_ph(5)}) RETURNING id",
+            (user_id, rule_type, category, threshold, period),
+        )
+        aid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO alerts (user_id, rule_type, category, threshold, period) "
+            f"VALUES ({_ph(5)})",
+            (user_id, rule_type, category, threshold, period),
+        )
+        aid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return aid
+
+
+def get_alerts(user_id: int) -> list[dict]:
+    """Получить все алерты пользователя."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM alerts WHERE user_id = {_ph()} ORDER BY created_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def delete_alert(user_id: int, alert_id: int) -> bool:
+    """Удалить алерт."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM alerts WHERE id = {_ph()} AND user_id = {_ph()}",
+        (alert_id, user_id),
     )
     deleted = cur.rowcount > 0
     conn.commit()

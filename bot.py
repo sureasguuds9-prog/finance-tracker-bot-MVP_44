@@ -1249,6 +1249,65 @@ async def cmd_news(message: Message):
     await message.answer("\n".join(lines), parse_mode="HTML")
 
 
+# ─── Разделение счёта ─────────────────────────────────────────
+
+
+@router.message(Command("split"))
+async def cmd_split(message: Message):
+    """Разделить счёт: /split <сумма> <кол-во людей> [описание]."""
+    args = (message.text or "").split(maxsplit=3)
+    if len(args) < 3:
+        await message.answer(
+            "📐 <b>Разделить счёт</b>\n\n"
+            "Формат: /split &lt;сумма&gt; &lt;кол-во&gt; [описание]\n\n"
+            "Примеры:\n"
+            "<code>/split 3000 3</code> — 3000 руб. на троих\n"
+            "<code>/split 5000 4 Ужин</code> — 5000 руб. на четверых",
+            parse_mode="HTML",
+        )
+        return
+
+    try:
+        total = float(args[1].replace(",", "."))
+        people = int(args[2])
+    except (ValueError, IndexError):
+        await message.answer("❌ Неверный формат. Пример: /split 3000 3")
+        return
+
+    if people < 2:
+        await message.answer("❌ Нужно минимум 2 человека")
+        return
+    if total <= 0:
+        await message.answer("❌ Сумма должна быть больше 0")
+        return
+
+    per_person = total / people
+    desc = args[3] if len(args) > 3 else "Общий счёт"
+
+    # Красивый вывод
+    lines = [
+        f"📐 <b>Разделение счёта</b>",
+        f"",
+        f"💰 Итого: <b>{total:,.0f}</b> руб.",
+        f"👥 Участников: <b>{people}</b>",
+        f"📝 {desc}",
+        f"",
+        f"━━━━━━━━━━━━━━━",
+        f"💸 Каждый платит: <b>{per_person:,.2f} руб.</b>",
+    ]
+
+    # Если не делится ровно — показать остаток
+    remainder = total - (per_person * people)
+    if abs(remainder) > 0.01:
+        rounded_per = round(per_person)
+        actual_total = rounded_per * people
+        diff = total - actual_total
+        lines.append(f"")
+        lines.append(f"💡 При округлении ({rounded_per:,.0f} × {people}): разница {diff:+,.2f} руб.")
+
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
 # ─── Обработка текстовых сообщений (парсинг трат) ───────────
 
 
@@ -1555,6 +1614,7 @@ async def main():
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
         BotCommand(command="news", description="Что нового"),
+        BotCommand(command="split", description="Разделить счёт"),
     ]
     if WEBAPP_URL:
         commands.insert(2, BotCommand(command="analytics", description="📊 Открыть Mini App"))

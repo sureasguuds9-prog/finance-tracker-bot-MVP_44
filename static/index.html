@@ -277,6 +277,32 @@
         .spinner { width: 32px; height: 32px; border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0); border-top-color: var(--tg-theme-link-color, #2481cc); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
         @keyframes spin { to { transform: rotate(360deg); } }
         .empty { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
+
+        /* Search bar */
+        .search-bar { margin-bottom: 10px; position: relative; }
+        .search-bar .form-input { width: 100%; padding-left: 14px; }
+        #tx-search-results { max-height: 300px; overflow-y: auto; }
+        #tx-search-results .tx-item { border-left: 3px solid var(--tg-theme-link-color, #2481cc); }
+
+        /* Report */
+        .report-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .report-stat { text-align: center; padding: 10px; background: var(--tg-theme-bg-color, #fff); border-radius: 10px; }
+        .report-stat-value { font-size: 20px; font-weight: 700; }
+        .report-stat-label { font-size: 12px; color: var(--tg-theme-hint-color, #999); margin-top: 4px; }
+        #report-records .record-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #f0f0f0); font-size: 14px; }
+        .record-label { color: var(--tg-theme-hint-color, #999); }
+        .record-value { font-weight: 600; }
+
+        /* Alerts */
+        .alert-card { background: var(--tg-theme-secondary-bg-color, #f7f7f7); border-radius: 12px; padding: 14px; margin-bottom: 10px; position: relative; }
+        .alert-card.triggered { border-left: 3px solid #ff3b30; }
+        .alert-card.ok { border-left: 3px solid #34c759; }
+        .alert-type { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+        .alert-detail { font-size: 13px; color: var(--tg-theme-hint-color, #999); }
+        .alert-status { font-size: 12px; font-weight: 600; margin-top: 6px; }
+        .alert-status.over { color: #ff3b30; }
+        .alert-status.under { color: #34c759; }
+        .alert-del { position: absolute; top: 10px; right: 10px; background: none; border: none; font-size: 18px; cursor: pointer; color: var(--tg-theme-hint-color, #999); }
     </style>
 </head>
 <body>
@@ -296,6 +322,8 @@
     <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-icon">🔄</span><span class="nav-menu-label">Подписки</span></div>
     <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-icon">💱</span><span class="nav-menu-label">Валюты</span></div>
     <div class="nav-menu-item" data-section="sec-deposits" onclick="goTo(this)"><span class="nav-menu-icon">🏦</span><span class="nav-menu-label">Вклады</span></div>
+    <div class="nav-menu-item" data-section="sec-report" onclick="goTo(this)"><span class="nav-menu-icon">📈</span><span class="nav-menu-label">Годовой отчёт</span></div>
+    <div class="nav-menu-item" data-section="sec-alerts" onclick="goTo(this)"><span class="nav-menu-icon">🔔</span><span class="nav-menu-label">Алерты</span></div>
 </div>
 
 <div class="header">
@@ -385,6 +413,10 @@
         </div>
         <button class="form-btn" id="inc-btn" onclick="addIncome()" style="background:#34c759">Записать доход</button>
         <div id="inc-msg"></div>
+    </div>
+    <div class="search-bar">
+        <input type="text" class="form-input" id="tx-search" placeholder="🔍 Поиск по операциям..." oninput="debounceSearch()">
+        <div id="tx-search-results" style="display:none"></div>
     </div>
     <div class="date-filter">
         <input type="date" id="tx-date-from" title="С даты">
@@ -490,6 +522,63 @@
         </div>
         <button class="form-btn" onclick="calcAndSaveDeposit()" style="background:#34c759">Рассчитать и добавить</button>
     </div>
+</div>
+
+<!-- ═══ Yearly Report ═══ -->
+<div id="sec-report" class="section">
+    <div class="section-header"><span class="section-header-icon">📈</span><span class="section-header-title">Годовой отчёт</span></div>
+    <div class="form-row" style="margin-bottom:14px">
+        <select class="form-select" id="report-year" onchange="loadYearlyReport()" style="flex:1"></select>
+    </div>
+    <div class="loading" id="report-loading"><div class="spinner"></div>Загрузка...</div>
+    <div id="report-content" style="display:none">
+        <div class="card">
+            <div class="card-title">Итоги года</div>
+            <div class="report-summary" id="report-summary"></div>
+        </div>
+        <div class="card">
+            <div class="card-title">Расходы по месяцам</div>
+            <canvas id="report-month-chart" height="200"></canvas>
+        </div>
+        <div class="card">
+            <div class="card-title">По категориям за год</div>
+            <canvas id="report-cat-chart" height="200"></canvas>
+        </div>
+        <div class="card" id="report-records-card">
+            <div class="card-title">Рекорды</div>
+            <div id="report-records"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ Alerts ═══ -->
+<div id="sec-alerts" class="section">
+    <div class="section-header"><span class="section-header-icon">🔔</span><span class="section-header-title">Алерты</span></div>
+    <div class="card add-form">
+        <div class="card-title">Новый алерт</div>
+        <div class="form-row">
+            <select class="form-select" id="alert-type" onchange="toggleAlertCat()">
+                <option value="total_limit">Лимит расходов</option>
+                <option value="category_limit">Лимит по категории</option>
+                <option value="single_tx">Разовая трата &gt;</option>
+            </select>
+        </div>
+        <div class="form-row" id="alert-cat-row" style="display:none">
+            <select class="form-select" id="alert-cat"></select>
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="alert-threshold" placeholder="Порог (руб.)" min="1">
+            <select class="form-select" id="alert-period" style="max-width:100px">
+                <option value="month">Мес.</option>
+                <option value="week">Нед.</option>
+                <option value="day">День</option>
+            </select>
+        </div>
+        <button class="form-btn" onclick="addAlert()">Создать алерт</button>
+        <div id="alert-msg"></div>
+    </div>
+    <div class="loading" id="alerts-loading"><div class="spinner"></div>Загрузка...</div>
+    <div id="alerts-list"></div>
 </div>
 
 <!-- Edit Transaction Modal -->
@@ -598,6 +687,8 @@ function lazyLoad(secId) {
     if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
     if (secId === "sec-converter" && !loaded.conv) loadConverter();
     if (secId === "sec-deposits" && !loaded.deps) loadDeposits();
+    if (secId === "sec-report" && !loaded.report) loadYearlyReport();
+    if (secId === "sec-alerts" && !loaded.alerts) loadAlerts();
 }
 
 async function api(path, opts) {
@@ -1185,6 +1276,172 @@ async function calcAndSaveDeposit() {
 function downloadCSV() {
     const url = "/api/export?" + new URLSearchParams({ _auth: INIT_DATA }).toString();
     window.open(url, "_blank");
+}
+
+// ─── Search transactions ─────────────────────────────────
+let searchTimer = null;
+function debounceSearch() {
+    clearTimeout(searchTimer);
+    const q = document.getElementById("tx-search").value.trim();
+    const res = document.getElementById("tx-search-results");
+    if (q.length < 2) { res.style.display = "none"; res.innerHTML = ""; return; }
+    searchTimer = setTimeout(() => searchTx(q), 400);
+}
+
+async function searchTx(q) {
+    const res = document.getElementById("tx-search-results");
+    try {
+        const data = await api("/api/transactions/search?q=" + encodeURIComponent(q));
+        const items = data.results || [];
+        if (!items.length) { res.innerHTML = '<div class="empty" style="padding:16px">Ничего не найдено</div>'; res.style.display = "block"; return; }
+        res.innerHTML = items.slice(0, 20).map(t => {
+            const sign = t.amount < 0 ? "" : "+";
+            const color = t.amount < 0 ? "#ff3b30" : "#34c759";
+            const date = new Date(t.created_at).toLocaleDateString("ru-RU", {day:"numeric",month:"short"});
+            return `<div class="tx-item" style="padding:8px 10px;border-bottom:1px solid var(--tg-theme-secondary-bg-color,#eee)">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <div><strong>${escHtml(t.category||"")}</strong> <span style="font-size:12px;color:var(--tg-theme-hint-color,#999)">${date}</span></div>
+                    <div style="font-weight:700;color:${color}">${sign}${fmt(Math.abs(t.amount))}</div>
+                </div>
+                <div style="font-size:13px;margin-top:2px">${escHtml(t.raw_description||"")}</div>
+            </div>`;
+        }).join("");
+        res.style.display = "block";
+    } catch(e) { res.innerHTML = '<div class="empty" style="padding:16px">Ошибка поиска</div>'; res.style.display = "block"; }
+}
+
+// ─── Yearly Report ───────────────────────────────────────
+let reportMonthChart = null;
+let reportCatChart = null;
+
+async function loadYearlyReport() {
+    const sel = document.getElementById("report-year");
+    if (!sel.options.length) {
+        const curYear = new Date().getFullYear();
+        for (let y = curYear; y >= curYear - 3; y--) sel.add(new Option(y, y));
+    }
+    const year = sel.value;
+    document.getElementById("report-loading").style.display = "block";
+    document.getElementById("report-content").style.display = "none";
+    try {
+        const d = await api("/api/report/year?year=" + year);
+        loaded.report = true;
+
+        // Summary
+        document.getElementById("report-summary").innerHTML = `
+            <div class="report-stat"><div class="report-stat-value">${fmt(d.total_expenses || 0)}</div><div class="report-stat-label">Расходы</div></div>
+            <div class="report-stat"><div class="report-stat-value" style="color:#34c759">${fmt(d.total_income || 0)}</div><div class="report-stat-label">Доходы</div></div>
+            <div class="report-stat"><div class="report-stat-value">${d.tx_count || 0}</div><div class="report-stat-label">Операций</div></div>
+            <div class="report-stat"><div class="report-stat-value">${fmt(d.avg_monthly || 0)}</div><div class="report-stat-label">Среднее/мес.</div></div>
+        `;
+
+        // Monthly chart
+        const months = d.by_month || [];
+        const labels = months.map(m => m.month_label || m.month);
+        const vals = months.map(m => m.expenses || 0);
+        const incVals = months.map(m => m.income || 0);
+        if (reportMonthChart) reportMonthChart.destroy();
+        reportMonthChart = new Chart(document.getElementById("report-month-chart"), {
+            type: "bar",
+            data: { labels, datasets: [
+                { label: "Расходы", data: vals, backgroundColor: "#FF6384" },
+                { label: "Доходы", data: incVals, backgroundColor: "#34c759" }
+            ]},
+            options: { responsive: true, plugins: { legend: { display: true, labels: { boxWidth: 12 } } }, scales: { y: { beginAtZero: true } } }
+        });
+
+        // Category chart
+        const cats = d.by_category || [];
+        if (reportCatChart) reportCatChart.destroy();
+        reportCatChart = new Chart(document.getElementById("report-cat-chart"), {
+            type: "doughnut",
+            data: { labels: cats.map(c => c.category), datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS }] },
+            options: { responsive: true, plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } }
+        });
+
+        // Records
+        const rec = d.records || {};
+        let recHtml = "";
+        if (rec.best_month) recHtml += `<div class="record-item"><span class="record-label">Лучший месяц</span><span class="record-value">${escHtml(rec.best_month)}</span></div>`;
+        if (rec.worst_month) recHtml += `<div class="record-item"><span class="record-label">Худший месяц</span><span class="record-value">${escHtml(rec.worst_month)}</span></div>`;
+        if (rec.max_expense) recHtml += `<div class="record-item"><span class="record-label">Макс. расход</span><span class="record-value">${fmt(rec.max_expense)} руб.</span></div>`;
+        if (rec.top_category) recHtml += `<div class="record-item"><span class="record-label">Топ категория</span><span class="record-value">${escHtml(rec.top_category)}</span></div>`;
+        document.getElementById("report-records").innerHTML = recHtml || '<div class="empty" style="padding:10px">Нет данных</div>';
+
+        document.getElementById("report-loading").style.display = "none";
+        document.getElementById("report-content").style.display = "block";
+    } catch(e) {
+        document.getElementById("report-loading").innerHTML = '<div class="empty">Ошибка загрузки отчёта</div>';
+    }
+}
+
+// ─── Alerts ──────────────────────────────────────────────
+function toggleAlertCat() {
+    const t = document.getElementById("alert-type").value;
+    document.getElementById("alert-cat-row").style.display = t === "category_limit" ? "flex" : "none";
+}
+
+async function loadAlerts() {
+    document.getElementById("alerts-loading").style.display = "block";
+    document.getElementById("alerts-list").innerHTML = "";
+    // fill category select
+    const catSel = document.getElementById("alert-cat");
+    if (!catSel.options.length && expenseCategories.length) {
+        fillCatSelect("alert-cat", expenseCategories);
+    }
+    try {
+        const data = await api("/api/alerts");
+        loaded.alerts = true;
+        const alerts = data.alerts || [];
+        document.getElementById("alerts-loading").style.display = "none";
+        if (!alerts.length) { document.getElementById("alerts-list").innerHTML = '<div class="empty">Нет алертов</div>'; return; }
+
+        const typeNames = { total_limit: "Лимит расходов", category_limit: "Лимит по категории", single_tx: "Разовая трата" };
+        const periodNames = { day: "день", week: "неделю", month: "месяц" };
+
+        document.getElementById("alerts-list").innerHTML = alerts.map(a => {
+            const triggered = a.current_amount > a.threshold;
+            const cls = triggered ? "triggered" : "ok";
+            const statusCls = triggered ? "over" : "under";
+            const pct = a.threshold > 0 ? Math.round((a.current_amount / a.threshold) * 100) : 0;
+            const catLabel = a.category ? ` (${escHtml(a.category)})` : "";
+            return `<div class="alert-card ${cls}">
+                <button class="alert-del" onclick="deleteAlert(${a.id})">✕</button>
+                <div class="alert-type">${typeNames[a.rule_type] || a.rule_type}${catLabel}</div>
+                <div class="alert-detail">Порог: ${fmt(a.threshold)} руб. / ${periodNames[a.period] || a.period}</div>
+                <div class="alert-status ${statusCls}">${triggered ? "⚠️" : "✅"} ${fmt(a.current_amount)} / ${fmt(a.threshold)} руб. (${pct}%)</div>
+            </div>`;
+        }).join("");
+    } catch(e) {
+        document.getElementById("alerts-loading").innerHTML = '<div class="empty">Ошибка загрузки</div>';
+    }
+}
+
+async function addAlert() {
+    const ruleType = document.getElementById("alert-type").value;
+    const threshold = parseFloat(document.getElementById("alert-threshold").value);
+    const period = document.getElementById("alert-period").value;
+    const category = ruleType === "category_limit" ? document.getElementById("alert-cat").value : null;
+    const msg = document.getElementById("alert-msg");
+    if (!threshold || threshold <= 0) { msg.textContent = "Укажите порог"; msg.style.color = "#ff3b30"; return; }
+    try {
+        const body = { rule_type: ruleType, threshold, period };
+        if (category) body.category = category;
+        await fetch("/api/alerts", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msg.textContent = "Алерт создан!"; msg.style.color = "#34c759";
+        document.getElementById("alert-threshold").value = "";
+        loaded.alerts = false; loadAlerts();
+        setTimeout(() => msg.textContent = "", 2000);
+    } catch(e) { msg.textContent = "Ошибка"; msg.style.color = "#ff3b30"; }
+}
+
+async function deleteAlert(id) {
+    const ok = await showConfirm("Удалить алерт?");
+    if (!ok) return;
+    try {
+        await fetch("/api/alerts/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        loaded.alerts = false; loadAlerts();
+    } catch(e) { alert("Ошибка удаления"); }
 }
 
 // Start — load categories + analytics
