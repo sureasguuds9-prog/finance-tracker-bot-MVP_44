@@ -39,6 +39,7 @@ from database import (
     get_daily_totals,
     create_challenge, get_active_challenges, get_completed_challenges,
     update_challenge_status, add_achievement, get_total_points,
+    get_all_user_ids,
 )
 from parser import parse_expense, parse_multiple_expenses, CATEGORY_KEYWORDS
 from ai_parser import is_ai_available, ai_parse_expenses, last_ai_error
@@ -56,6 +57,7 @@ if not BOT_TOKEN:
     sys.exit("Ошибка: задайте BOT_TOKEN в файле .env")
 
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
+ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))  # Telegram user_id админа для /broadcast
 
 
 def _webapp_url() -> str:
@@ -1342,6 +1344,71 @@ def _format_summary(title: str, summary: dict) -> str:
         lines.append("Нет данных за этот период.")
 
     return "\n".join(lines)
+
+
+# ─── Broadcast (рассылка обновлений) ──────────────────────
+
+
+@router.message(Command("broadcast"))
+async def cmd_broadcast(message: Message):
+    """Рассылка обновления всем пользователям.
+
+    Только для админа (ADMIN_ID в .env).
+    Использование: /broadcast Текст сообщения
+    Можно ответить на фото (reply) — тогда фото + текст отправится всем.
+    """
+    if not ADMIN_ID or message.from_user.id != ADMIN_ID:
+        await message.answer("⛔ Эта команда доступна только администратору.")
+        return
+
+    text = message.text.replace("/broadcast", "", 1).strip() if message.text else ""
+
+    # Если ответ на фото — отправим фото + подпись
+    photo = None
+    if message.reply_to_message and message.reply_to_message.photo:
+        photo = message.reply_to_message.photo[-1].file_id
+        if not text:
+            text = message.reply_to_message.caption or ""
+
+    if not text and not photo:
+        await message.answer(
+            "Формат: /broadcast Текст обновления\n\n"
+            "Или ответьте (reply) на картинку и напишите /broadcast Описание — "
+            "тогда всем придёт картинка с текстом.\n\n"
+            "Пример:\n<code>/broadcast 🚀 Обновление v2.5!\n"
+            "• Портфель вкладов\n"
+            "• Пагинация операций\n"
+            "• Новый дизайн навигации</code>",
+            parse_mode="HTML",
+        )
+        return
+
+    user_ids = get_all_user_ids()
+    if not user_ids:
+        await message.answer("Нет пользователей для рассылки.")
+        return
+
+    sent, failed = 0, 0
+    header = "📢 <b>Обновление Smart Finance Tracker</b>\n\n"
+    full_text = header + text
+
+    for uid in user_ids:
+        try:
+            if photo:
+                await bot.send_photo(uid, photo, caption=full_text, parse_mode="HTML")
+            else:
+                await bot.send_message(uid, full_text, parse_mode="HTML")
+            sent += 1
+        except Exception:
+            failed += 1
+        await asyncio.sleep(0.05)  # Rate limiting
+
+    await message.answer(
+        f"✅ Рассылка завершена!\n"
+        f"Доставлено: {sent}\n"
+        f"Не доставлено: {failed}\n"
+        f"Всего пользователей: {len(user_ids)}"
+    )
 
 
 # ─── Уведомления (фоновая задача) ─────────────────────────

@@ -238,6 +238,14 @@
         .dep-saved-item:last-child { border-bottom: none; }
         .goal-savings { font-size: 12px; color: var(--tg-theme-link-color, #2481cc); margin-top: 4px; }
 
+        /* Pagination */
+        .pagination { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 16px 0; }
+        .page-btn { padding: 8px 14px; border: 1px solid var(--tg-theme-hint-color, #ccc); border-radius: 8px; background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .page-btn:active { opacity: 0.7; }
+        .page-btn.active { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); border-color: transparent; }
+        .page-btn:disabled { opacity: 0.4; cursor: default; }
+        .page-info { font-size: 13px; color: var(--tg-theme-hint-color, #999); }
+
         .loading { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
         .spinner { width: 32px; height: 32px; border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0); border-top-color: var(--tg-theme-link-color, #2481cc); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -379,6 +387,7 @@
     <div class="filter-bar" id="tx-filters"></div>
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
+    <div id="tx-pagination"></div>
     <button class="export-btn" id="csv-btn" onclick="downloadCSV()">📥 Скачать CSV</button>
 </div>
 
@@ -640,6 +649,8 @@ async function loadAnalytics(period) {
 // ─── Transactions ────────────────────────────────────────
 let allTxns = [];
 let txFilter = "all";
+let txPage = 1;
+const TX_PER_PAGE = 15;
 
 function renderTxFilters() {
     const cats = new Set(allTxns.map(t => t.category));
@@ -650,15 +661,28 @@ function renderTxFilters() {
 
 function filterTx(cat, el) {
     txFilter = cat;
+    txPage = 1;
     document.querySelectorAll("#tx-filters .filter-chip").forEach(b => b.classList.remove("active"));
     if (el) el.classList.add("active");
     renderTxList();
 }
 
+function goTxPage(p) {
+    txPage = p;
+    renderTxList();
+    window.scrollTo(0, 0);
+}
+
 function renderTxList() {
     const filtered = txFilter === "all" ? allTxns : allTxns.filter(t => t.category === txFilter);
-    if (!filtered.length) { document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; return; }
-    document.getElementById("tx-list").innerHTML = filtered.map(t => {
+    if (!filtered.length) { document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; document.getElementById("tx-pagination").innerHTML = ""; return; }
+
+    const totalPages = Math.ceil(filtered.length / TX_PER_PAGE);
+    if (txPage > totalPages) txPage = totalPages;
+    const start = (txPage - 1) * TX_PER_PAGE;
+    const pageItems = filtered.slice(start, start + TX_PER_PAGE);
+
+    document.getElementById("tx-list").innerHTML = pageItems.map(t => {
         const date = new Date(t.created_at).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
         const isIncome = t.amount < 0;
         const amt = isIncome ? ("+" + fmt(Math.abs(t.amount))) : fmt(t.amount);
@@ -666,6 +690,24 @@ function renderTxList() {
         const cat = escHtml(t.category);
         return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta"><span class="tx-tag">${cat}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, '${cat.replace(/'/g,"\\'")}', ${isIncome})">↻</button></div></div>`;
     }).join("");
+
+    // Render pagination
+    if (totalPages <= 1) { document.getElementById("tx-pagination").innerHTML = ""; return; }
+    let pg = '<div class="pagination">';
+    pg += `<button class="page-btn" onclick="goTxPage(${txPage - 1})" ${txPage <= 1 ? 'disabled' : ''}>◀</button>`;
+    for (let i = 1; i <= totalPages; i++) {
+        if (totalPages <= 7 || i === 1 || i === totalPages || Math.abs(i - txPage) <= 1) {
+            pg += `<button class="page-btn ${i === txPage ? 'active' : ''}" onclick="goTxPage(${i})">${i}</button>`;
+        } else if (i === 2 && txPage > 4) {
+            pg += '<span class="page-info">…</span>';
+        } else if (i === totalPages - 1 && txPage < totalPages - 3) {
+            pg += '<span class="page-info">…</span>';
+        }
+    }
+    pg += `<button class="page-btn" onclick="goTxPage(${txPage + 1})" ${txPage >= totalPages ? 'disabled' : ''}>▶</button>`;
+    pg += '</div>';
+    pg += `<div class="page-info" style="text-align:center">${filtered.length} операций · стр. ${txPage} из ${totalPages}</div>`;
+    document.getElementById("tx-pagination").innerHTML = pg;
 }
 
 async function loadTransactions() {

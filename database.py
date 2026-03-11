@@ -217,6 +217,17 @@ def init_db():
     conn.close()
 
 
+def get_all_user_ids() -> list[int]:
+    """Получить список всех уникальных user_id из транзакций."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT DISTINCT user_id FROM transactions WHERE user_id > 0")
+    ids = [r[0] for r in cur.fetchall()]
+    cur.close()
+    conn.close()
+    return ids
+
+
 def add_transaction(raw_description: str, amount: float, category: str, notes: str = "", user_id: int = 0) -> int:
     """Добавить транзакцию в базу данных. Возвращает id записи."""
     conn = get_connection()
