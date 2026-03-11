@@ -61,10 +61,11 @@
             display: flex; align-items: center; gap: 14px;
             padding: 16px 24px; cursor: pointer;
             color: var(--tg-theme-text-color, #000);
-            font-size: 15px; font-weight: 500;
+            font-size: 16px; font-weight: 700;
             transition: background 0.15s;
             -webkit-tap-highlight-color: transparent;
             border-left: 3px solid transparent;
+            text-shadow: 0 0.5px 0 rgba(0,0,0,0.15);
         }
         .nav-menu-item:active { background: var(--tg-theme-secondary-bg-color, #f0f0f0); }
         .nav-menu-item.active {
@@ -72,7 +73,6 @@
             border-left-color: var(--tg-theme-link-color, #2481cc);
             background: rgba(36,129,204,0.06);
         }
-        .nav-menu-icon { font-size: 22px; width: 28px; text-align: center; }
         .nav-menu-label { flex: 1; }
 
         /* ─── Sections (one at a time) ─── */
@@ -227,6 +227,13 @@
         .filter-chip.active { background: var(--tg-theme-button-color, #2481cc); color: #fff; border-color: transparent; }
         /* Tips */
         .tip-item { padding: 10px 14px; margin-bottom: 8px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); font-size: 14px; line-height: 1.4; }
+        /* Analytics sub-tabs */
+        .an-tabs { display: flex; gap: 4px; margin-bottom: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+        .an-tab { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: all 0.2s; }
+        .an-tab.active { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); border-color: transparent; }
+        .an-tab-content { display: none; }
+        .an-tab-content.active { display: block; }
+
         /* Trend chart */
         .trend-chart-container { position: relative; height: 200px; margin: 12px 0; }
         /* Deposit result */
@@ -315,15 +322,14 @@
 
 <!-- Side menu -->
 <div class="nav-menu" id="navMenu">
-    <div class="nav-menu-item active" data-section="sec-analytics" onclick="goTo(this)"><span class="nav-menu-icon">📊</span><span class="nav-menu-label">Аналитика</span></div>
-    <div class="nav-menu-item" data-section="sec-transactions" onclick="goTo(this)"><span class="nav-menu-icon">💳</span><span class="nav-menu-label">Операции</span></div>
-    <div class="nav-menu-item" data-section="sec-budgets" onclick="goTo(this)"><span class="nav-menu-icon">📋</span><span class="nav-menu-label">Бюджеты</span></div>
-    <div class="nav-menu-item" data-section="sec-goals" onclick="goTo(this)"><span class="nav-menu-icon">🎯</span><span class="nav-menu-label">Цели</span></div>
-    <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-icon">🔄</span><span class="nav-menu-label">Подписки</span></div>
-    <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-icon">💱</span><span class="nav-menu-label">Валюты</span></div>
-    <div class="nav-menu-item" data-section="sec-deposits" onclick="goTo(this)"><span class="nav-menu-icon">🏦</span><span class="nav-menu-label">Вклады</span></div>
-    <div class="nav-menu-item" data-section="sec-report" onclick="goTo(this)"><span class="nav-menu-icon">📈</span><span class="nav-menu-label">Годовой отчёт</span></div>
-    <div class="nav-menu-item" data-section="sec-alerts" onclick="goTo(this)"><span class="nav-menu-icon">🔔</span><span class="nav-menu-label">Алерты</span></div>
+    <div class="nav-menu-item active" data-section="sec-analytics" onclick="goTo(this)"><span class="nav-menu-label">Аналитика</span></div>
+    <div class="nav-menu-item" data-section="sec-transactions" onclick="goTo(this)"><span class="nav-menu-label">Операции</span></div>
+    <div class="nav-menu-item" data-section="sec-budgets" onclick="goTo(this)"><span class="nav-menu-label">Бюджеты</span></div>
+    <div class="nav-menu-item" data-section="sec-goals" onclick="goTo(this)"><span class="nav-menu-label">Цели</span></div>
+    <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-label">Подписки</span></div>
+    <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-label">Валюты</span></div>
+    <div class="nav-menu-item" data-section="sec-deposits" onclick="goTo(this)"><span class="nav-menu-label">Вклады</span></div>
+    <div class="nav-menu-item" data-section="sec-alerts" onclick="goTo(this)"><span class="nav-menu-label">Алерты</span></div>
 </div>
 
 <div class="header">
@@ -333,7 +339,7 @@
 
 <!-- ═══ Analytics ═══ -->
 <div id="sec-analytics" class="section active">
-    <div class="section-header"><span class="section-header-icon">📊</span><span class="section-header-title">Аналитика</span></div>
+    <div class="section-header"><span class="section-header-title">Аналитика</span></div>
     <div class="period-toggle">
         <div class="period-btn" data-period="day">День</div>
         <div class="period-btn" data-period="week">Неделя</div>
@@ -352,43 +358,89 @@
         <div class="summary-row">
             <div class="card"><div class="card-title">Операций</div><div class="card-value" id="an-count">0</div></div>
         </div>
-        <div class="card">
-            <div class="card-title">По категориям</div>
-            <div class="chart-container"><canvas id="anChart"></canvas></div>
-            <div id="an-cats"></div>
+
+        <!-- Analytics sub-tabs -->
+        <div class="an-tabs">
+            <div class="an-tab active" data-antab="tab-categories" onclick="switchAnTab(this)">Категории</div>
+            <div class="an-tab" data-antab="tab-top" onclick="switchAnTab(this)">Топ и советы</div>
+            <div class="an-tab" data-antab="tab-forecast" onclick="switchAnTab(this)">Прогноз</div>
+            <div class="an-tab" data-antab="tab-year" onclick="switchAnTab(this)">Год</div>
         </div>
-        <div class="card">
-            <div class="card-title">Топ расходов</div>
-            <div id="an-top"></div>
+
+        <!-- Tab: Categories -->
+        <div class="an-tab-content active" id="tab-categories">
+            <div class="card">
+                <div class="card-title">По категориям</div>
+                <div class="chart-container"><canvas id="anChart"></canvas></div>
+                <div id="an-cats"></div>
+            </div>
+            <div class="card">
+                <div class="card-title">Расходы по категориям</div>
+                <div class="bar-chart-container" id="bar-chart-wrap"><canvas id="anBarChart"></canvas></div>
+            </div>
         </div>
-        <div class="card">
-            <div class="card-title">Расходы по категориям</div>
-            <div class="bar-chart-container" id="bar-chart-wrap"><canvas id="anBarChart"></canvas></div>
+
+        <!-- Tab: Top + Recommendations -->
+        <div class="an-tab-content" id="tab-top">
+            <div class="card">
+                <div class="card-title">Топ расходов</div>
+                <div id="an-top"></div>
+            </div>
+            <div class="card" id="tips-card" style="display:none">
+                <div class="card-title">Рекомендации</div>
+                <div id="tips-content"></div>
+            </div>
         </div>
-        <div class="card" id="compare-card" style="display:none">
-            <div class="card-title">Сравнение с прошлым месяцем</div>
-            <div id="compare-content"></div>
+
+        <!-- Tab: Forecast + Trend + Compare -->
+        <div class="an-tab-content" id="tab-forecast">
+            <div class="card" id="forecast-card" style="display:none">
+                <div class="card-title">Прогноз на месяц</div>
+                <div id="forecast-content"></div>
+            </div>
+            <div class="card">
+                <div class="card-title">Тренд расходов (30 дней)</div>
+                <div class="trend-chart-container"><canvas id="trendChart"></canvas></div>
+            </div>
+            <div class="card" id="compare-card" style="display:none">
+                <div class="card-title">Сравнение с прошлым месяцем</div>
+                <div id="compare-content"></div>
+            </div>
         </div>
-        <div class="card">
-            <div class="card-title">Тренд расходов (30 дней)</div>
-            <div class="trend-chart-container"><canvas id="trendChart"></canvas></div>
-        </div>
-        <div class="card" id="forecast-card" style="display:none">
-            <div class="card-title">Прогноз на месяц</div>
-            <div id="forecast-content"></div>
-        </div>
-        <div class="card" id="tips-card" style="display:none">
-            <div class="card-title">Рекомендации</div>
-            <div id="tips-content"></div>
+
+        <!-- Tab: Yearly Report -->
+        <div class="an-tab-content" id="tab-year">
+            <div class="form-row" style="margin-bottom:14px">
+                <select class="form-select" id="report-year" onchange="loadYearlyReport()" style="flex:1"></select>
+            </div>
+            <div class="loading" id="report-loading" style="display:none"><div class="spinner"></div>Загрузка...</div>
+            <div id="report-content" style="display:none">
+                <div class="card">
+                    <div class="card-title">Итоги года</div>
+                    <div class="report-summary" id="report-summary"></div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Расходы по месяцам</div>
+                    <canvas id="report-month-chart" height="200"></canvas>
+                </div>
+                <div class="card">
+                    <div class="card-title">По категориям за год</div>
+                    <canvas id="report-cat-chart" height="200"></canvas>
+                </div>
+                <div class="card" id="report-records-card">
+                    <div class="card-title">Рекорды</div>
+                    <div id="report-records"></div>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
 <!-- ═══ Transactions ═══ -->
 <div id="sec-transactions" class="section">
-    <div class="section-header"><span class="section-header-icon">💳</span><span class="section-header-title">Операции</span></div>
+    <div class="section-header"><span class="section-header-title">Операции</span></div>
     <div class="card add-form">
-        <div class="card-title">Быстрая запись расхода</div>
+        <div class="card-title">Запись расходов</div>
         <div class="form-row">
             <input type="text" class="form-input" id="exp-desc" placeholder="Описание (кофе, такси...)">
         </div>
@@ -428,12 +480,12 @@
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
     <div id="tx-pagination"></div>
-    <button class="export-btn" id="csv-btn" onclick="downloadCSV()">📥 Скачать CSV</button>
+    <button class="export-btn" id="csv-btn" onclick="downloadCSV()">Скачать отчет по тратам</button>
 </div>
 
 <!-- ═══ Budgets ═══ -->
 <div id="sec-budgets" class="section">
-    <div class="section-header"><span class="section-header-icon">📋</span><span class="section-header-title">Бюджеты</span></div>
+    <div class="section-header"><span class="section-header-title">Бюджеты</span></div>
     <div class="card add-form">
         <div class="card-title">Установить лимит</div>
         <div class="form-row">
@@ -449,7 +501,7 @@
 
 <!-- ═══ Goals ═══ -->
 <div id="sec-goals" class="section">
-    <div class="section-header"><span class="section-header-icon">🎯</span><span class="section-header-title">Цели</span></div>
+    <div class="section-header"><span class="section-header-title">Цели</span></div>
     <div class="card add-form">
         <div class="card-title">Новая цель</div>
         <div class="form-row">
@@ -468,7 +520,7 @@
 
 <!-- ═══ Subscriptions ═══ -->
 <div id="sec-subscriptions" class="section">
-    <div class="section-header"><span class="section-header-icon">🔄</span><span class="section-header-title">Подписки</span></div>
+    <div class="section-header"><span class="section-header-title">Подписки</span></div>
     <div class="card add-form">
         <div class="card-title">Добавить подписку / платёж</div>
         <div class="form-row">
@@ -494,14 +546,14 @@
 
 <!-- ═══ Converter ═══ -->
 <div id="sec-converter" class="section">
-    <div class="section-header"><span class="section-header-icon">💱</span><span class="section-header-title">Валюты</span></div>
+    <div class="section-header"><span class="section-header-title">Валюты</span></div>
     <div class="loading" id="conv-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="conv-content"></div>
 </div>
 
 <!-- ═══ Deposits ═══ -->
 <div id="sec-deposits" class="section">
-    <div class="section-header"><span class="section-header-icon">🏦</span><span class="section-header-title">Портфель вкладов</span></div>
+    <div class="section-header"><span class="section-header-title">Портфель вкладов</span></div>
     <div id="dep-portfolio"></div>
     <div class="card add-form">
         <div class="card-title">Добавить вклад</div>
@@ -524,36 +576,10 @@
     </div>
 </div>
 
-<!-- ═══ Yearly Report ═══ -->
-<div id="sec-report" class="section">
-    <div class="section-header"><span class="section-header-icon">📈</span><span class="section-header-title">Годовой отчёт</span></div>
-    <div class="form-row" style="margin-bottom:14px">
-        <select class="form-select" id="report-year" onchange="loadYearlyReport()" style="flex:1"></select>
-    </div>
-    <div class="loading" id="report-loading"><div class="spinner"></div>Загрузка...</div>
-    <div id="report-content" style="display:none">
-        <div class="card">
-            <div class="card-title">Итоги года</div>
-            <div class="report-summary" id="report-summary"></div>
-        </div>
-        <div class="card">
-            <div class="card-title">Расходы по месяцам</div>
-            <canvas id="report-month-chart" height="200"></canvas>
-        </div>
-        <div class="card">
-            <div class="card-title">По категориям за год</div>
-            <canvas id="report-cat-chart" height="200"></canvas>
-        </div>
-        <div class="card" id="report-records-card">
-            <div class="card-title">Рекорды</div>
-            <div id="report-records"></div>
-        </div>
-    </div>
-</div>
 
 <!-- ═══ Alerts ═══ -->
 <div id="sec-alerts" class="section">
-    <div class="section-header"><span class="section-header-icon">🔔</span><span class="section-header-title">Алерты</span></div>
+    <div class="section-header"><span class="section-header-title">Алерты</span></div>
     <div class="card add-form">
         <div class="card-title">Новый алерт</div>
         <div class="form-row">
@@ -687,8 +713,19 @@ function lazyLoad(secId) {
     if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
     if (secId === "sec-converter" && !loaded.conv) loadConverter();
     if (secId === "sec-deposits" && !loaded.deps) loadDeposits();
-    if (secId === "sec-report" && !loaded.report) loadYearlyReport();
     if (secId === "sec-alerts" && !loaded.alerts) loadAlerts();
+}
+
+// ─── Analytics sub-tabs ──────────────────────────────────
+function switchAnTab(el) {
+    document.querySelectorAll(".an-tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".an-tab-content").forEach(c => c.classList.remove("active"));
+    el.classList.add("active");
+    const tabId = el.dataset.antab;
+    const panel = document.getElementById(tabId);
+    if (panel) panel.classList.add("active");
+    // Lazy-load yearly report when tab first opened
+    if (tabId === "tab-year" && !loaded.report) loadYearlyReport();
 }
 
 async function api(path, opts) {
