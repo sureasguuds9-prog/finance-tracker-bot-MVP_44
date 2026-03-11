@@ -1083,7 +1083,7 @@ async def handle_yearly_report(request):
 
     # Рекорды
     max_expense = max(expenses, key=lambda t: t["amount"]) if expenses else None
-    avg_daily = total_exp / max(1, (datetime.now() - datetime(year, 1, 1)).days) if year == datetime.now().year else total_exp / 365
+    avg_daily = (total_exp / max(1, (datetime.now() - datetime(year, 1, 1)).days)) if year == datetime.now().year else (total_exp / 365)
 
     # Лучший/худший месяц
     best_month = min(months_data, key=lambda m: m["expenses"]) if months_data else None
