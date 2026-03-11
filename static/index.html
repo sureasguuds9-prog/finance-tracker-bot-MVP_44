@@ -246,6 +246,33 @@
         .page-btn:disabled { opacity: 0.4; cursor: default; }
         .page-info { font-size: 13px; color: var(--tg-theme-hint-color, #999); }
 
+        /* Edit modal */
+        .modal-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; }
+        .modal-overlay.hidden { display: none; }
+        .modal { background: var(--tg-theme-bg-color, #fff); border-radius: 16px; padding: 20px; width: 90%; max-width: 360px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+        .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+        .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+        .modal-actions .form-btn { flex: 1; }
+        .modal-cancel { background: var(--tg-theme-secondary-bg-color, #e0e0e0) !important; color: var(--tg-theme-text-color, #000) !important; }
+        /* Confirm dialog */
+        .confirm-overlay { position: fixed; inset: 0; z-index: 310; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; }
+        .confirm-overlay.hidden { display: none; }
+        .confirm-box { background: var(--tg-theme-bg-color, #fff); border-radius: 16px; padding: 20px; width: 85%; max-width: 320px; text-align: center; }
+        .confirm-text { font-size: 15px; margin-bottom: 16px; line-height: 1.4; }
+        .confirm-actions { display: flex; gap: 8px; }
+        .confirm-actions button { flex: 1; padding: 10px; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .confirm-yes { background: #ff3b30; color: #fff; }
+        .confirm-no { background: var(--tg-theme-secondary-bg-color, #e0e0e0); color: var(--tg-theme-text-color, #000); }
+        /* Date filter */
+        .date-filter { display: flex; gap: 6px; margin-bottom: 10px; align-items: center; }
+        .date-filter input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; }
+        .date-filter button { padding: 8px 12px; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+        .date-filter .reset-btn { background: var(--tg-theme-secondary-bg-color, #e0e0e0); color: var(--tg-theme-text-color, #000); }
+        /* Tx notes */
+        .tx-notes { font-size: 11px; color: var(--tg-theme-link-color, #2481cc); margin-top: 2px; font-style: italic; }
+        /* Tx action buttons */
+        .tx-actions { display: flex; gap: 4px; margin-left: 8px; }
+
         .loading { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
         .spinner { width: 32px; height: 32px; border: 3px solid var(--tg-theme-secondary-bg-color, #e0e0e0); border-top-color: var(--tg-theme-link-color, #2481cc); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -339,27 +366,10 @@
         </div>
         <div class="form-row">
             <input type="number" class="form-input" id="exp-amount" placeholder="Сумма" min="1" step="1">
-            <select class="form-select" id="exp-cat">
-                <option value="Продукты">Продукты</option>
-                <option value="Еда и напитки">Еда и напитки</option>
-                <option value="Транспорт">Транспорт</option>
-                <option value="Развлечения">Развлечения</option>
-                <option value="Коммунальные услуги">Коммунальные</option>
-                <option value="Здоровье">Здоровье</option>
-                <option value="Одежда">Одежда</option>
-                <option value="Образование">Образование</option>
-                <option value="Подписки">Подписки</option>
-                <option value="Красота и уход">Красота</option>
-                <option value="Дом и ремонт">Дом</option>
-                <option value="Дети">Дети</option>
-                <option value="Путешествия">Путешествия</option>
-                <option value="Подарки">Подарки</option>
-                <option value="Домашние животные">Животные</option>
-                <option value="Техника и электроника">Техника</option>
-                <option value="Переводы и комиссии">Переводы</option>
-                <option value="Алкоголь">Алкоголь</option>
-                <option value="Другое">Другое</option>
-            </select>
+            <select class="form-select" id="exp-cat"></select>
+        </div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="exp-notes" placeholder="Заметка (необязательно)" style="font-size:13px">
         </div>
         <button class="form-btn" id="exp-btn" onclick="addExpense()">Добавить</button>
         <div id="exp-msg"></div>
@@ -371,18 +381,16 @@
         </div>
         <div class="form-row">
             <input type="number" class="form-input" id="inc-amount" placeholder="Сумма" min="1" step="1">
-            <select class="form-select" id="inc-cat">
-                <option value="Доход">Доход</option>
-                <option value="Зарплата">Зарплата</option>
-                <option value="Фриланс">Фриланс</option>
-                <option value="Подарок">Подарок</option>
-                <option value="Кэшбэк">Кэшбэк</option>
-                <option value="Инвестиции">Инвестиции</option>
-                <option value="Другое">Другое</option>
-            </select>
+            <select class="form-select" id="inc-cat"></select>
         </div>
         <button class="form-btn" id="inc-btn" onclick="addIncome()" style="background:#34c759">Записать доход</button>
         <div id="inc-msg"></div>
+    </div>
+    <div class="date-filter">
+        <input type="date" id="tx-date-from" title="С даты">
+        <input type="date" id="tx-date-to" title="По дату">
+        <button onclick="applyDateFilter()">OK</button>
+        <button class="reset-btn" onclick="resetDateFilter()">Сброс</button>
     </div>
     <div class="filter-bar" id="tx-filters"></div>
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
@@ -397,27 +405,7 @@
     <div class="card add-form">
         <div class="card-title">Установить лимит</div>
         <div class="form-row">
-            <select class="form-select" id="bgt-cat" style="flex:1">
-                <option value="Продукты">Продукты</option>
-                <option value="Еда и напитки">Еда и напитки</option>
-                <option value="Транспорт">Транспорт</option>
-                <option value="Развлечения">Развлечения</option>
-                <option value="Коммунальные услуги">Коммунальные</option>
-                <option value="Здоровье">Здоровье</option>
-                <option value="Одежда">Одежда</option>
-                <option value="Образование">Образование</option>
-                <option value="Подписки">Подписки</option>
-                <option value="Красота и уход">Красота</option>
-                <option value="Дом и ремонт">Дом</option>
-                <option value="Дети">Дети</option>
-                <option value="Путешествия">Путешествия</option>
-                <option value="Подарки">Подарки</option>
-                <option value="Домашние животные">Животные</option>
-                <option value="Техника и электроника">Техника</option>
-                <option value="Переводы и комиссии">Переводы</option>
-                <option value="Алкоголь">Алкоголь</option>
-                <option value="Другое">Другое</option>
-            </select>
+            <select class="form-select" id="bgt-cat" style="flex:1"></select>
             <input type="number" class="form-input" id="bgt-limit" placeholder="Лимит руб./мес." min="1" style="max-width:140px">
         </div>
         <button class="form-btn" id="bgt-btn" onclick="addBudget()">Установить</button>
@@ -504,6 +492,34 @@
     </div>
 </div>
 
+<!-- Edit Transaction Modal -->
+<div class="modal-overlay hidden" id="editModal">
+    <div class="modal">
+        <div class="modal-title">Редактировать операцию</div>
+        <input type="hidden" id="edit-id">
+        <div class="form-row"><input type="text" class="form-input" id="edit-desc" placeholder="Описание"></div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="edit-amount" placeholder="Сумма" min="1">
+            <select class="form-select" id="edit-cat"></select>
+        </div>
+        <div class="modal-actions">
+            <button class="form-btn modal-cancel" onclick="closeEditModal()">Отмена</button>
+            <button class="form-btn" onclick="saveEdit()">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<!-- Confirm Dialog -->
+<div class="confirm-overlay hidden" id="confirmDialog">
+    <div class="confirm-box">
+        <div class="confirm-text" id="confirmText"></div>
+        <div class="confirm-actions">
+            <button class="confirm-no" onclick="closeConfirm(false)">Отмена</button>
+            <button class="confirm-yes" onclick="closeConfirm(true)">Удалить</button>
+        </div>
+    </div>
+</div>
+
 <script>
 const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
 const INIT_DATA = tg.initData || "";
@@ -511,6 +527,42 @@ const API_HEADERS = { "Authorization": "tma " + INIT_DATA };
 const COLORS = ["#FF6384","#36A2EB","#FFCE56","#4BC0C0","#9966FF","#FF9F40","#C9CBCF","#7BC67E","#E77C8E","#A78BFA","#F59E0B","#10B981","#EF4444","#8B5CF6","#EC4899","#14B8A6","#F97316","#6366F1"];
 function fmt(n) { return Math.round(n).toLocaleString("ru-RU"); }
 function escHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+// ─── Confirm dialog (замена alert/confirm) ───────────────
+let confirmResolve = null;
+function showConfirm(text) {
+    return new Promise(resolve => {
+        confirmResolve = resolve;
+        document.getElementById("confirmText").textContent = text;
+        document.getElementById("confirmDialog").classList.remove("hidden");
+    });
+}
+function closeConfirm(result) {
+    document.getElementById("confirmDialog").classList.add("hidden");
+    if (confirmResolve) { confirmResolve(result); confirmResolve = null; }
+}
+
+// ─── Categories from API ─────────────────────────────────
+let expenseCategories = [];
+let incomeCategories = [];
+
+async function loadCategories() {
+    try {
+        const d = await api("/api/categories");
+        expenseCategories = d.expense || [];
+        incomeCategories = d.income || [];
+        fillCatSelect("exp-cat", expenseCategories);
+        fillCatSelect("bgt-cat", expenseCategories);
+        fillCatSelect("edit-cat", expenseCategories);
+        fillCatSelect("inc-cat", incomeCategories);
+    } catch (e) { console.error("Categories error:", e); }
+}
+
+function fillCatSelect(id, cats) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join("");
+}
 
 // ─── Navigation ──────────────────────────────────────────
 let navOpen = false;
@@ -528,7 +580,6 @@ function goTo(el) {
     document.querySelectorAll(".nav-menu-item").forEach(i => i.classList.remove("active"));
     el.classList.add("active");
     closeNav();
-    // Hide all sections, show selected
     document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
     const sec = document.getElementById(secId);
     if (sec) {
@@ -539,7 +590,6 @@ function goTo(el) {
 }
 
 // ─── Lazy loading on demand ──────────────────────────────
-const sections = ["sec-analytics","sec-transactions","sec-budgets","sec-goals","sec-subscriptions","sec-converter","sec-deposits"];
 const loaded = {};
 function lazyLoad(secId) {
     if (secId === "sec-transactions" && !loaded.tx) loadTransactions();
@@ -547,6 +597,7 @@ function lazyLoad(secId) {
     if (secId === "sec-goals" && !loaded.goals) loadGoals();
     if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
     if (secId === "sec-converter" && !loaded.conv) loadConverter();
+    if (secId === "sec-deposits" && !loaded.deps) loadDeposits();
 }
 
 async function api(path, opts) {
@@ -650,7 +701,23 @@ async function loadAnalytics(period) {
 let allTxns = [];
 let txFilter = "all";
 let txPage = 1;
+let txDateFrom = "";
+let txDateTo = "";
 const TX_PER_PAGE = 15;
+
+function applyDateFilter() {
+    txDateFrom = document.getElementById("tx-date-from").value;
+    txDateTo = document.getElementById("tx-date-to").value;
+    txPage = 1;
+    renderTxList();
+}
+function resetDateFilter() {
+    txDateFrom = ""; txDateTo = "";
+    document.getElementById("tx-date-from").value = "";
+    document.getElementById("tx-date-to").value = "";
+    txPage = 1;
+    renderTxList();
+}
 
 function renderTxFilters() {
     const cats = new Set(allTxns.map(t => t.category));
@@ -667,14 +734,14 @@ function filterTx(cat, el) {
     renderTxList();
 }
 
-function goTxPage(p) {
-    txPage = p;
-    renderTxList();
-    window.scrollTo(0, 0);
-}
+function goTxPage(p) { txPage = p; renderTxList(); window.scrollTo(0, 0); }
 
 function renderTxList() {
-    const filtered = txFilter === "all" ? allTxns : allTxns.filter(t => t.category === txFilter);
+    let filtered = txFilter === "all" ? [...allTxns] : allTxns.filter(t => t.category === txFilter);
+    // Date range filter
+    if (txDateFrom) filtered = filtered.filter(t => t.created_at.slice(0, 10) >= txDateFrom);
+    if (txDateTo) filtered = filtered.filter(t => t.created_at.slice(0, 10) <= txDateTo);
+
     if (!filtered.length) { document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; document.getElementById("tx-pagination").innerHTML = ""; return; }
 
     const totalPages = Math.ceil(filtered.length / TX_PER_PAGE);
@@ -688,10 +755,11 @@ function renderTxList() {
         const amt = isIncome ? ("+" + fmt(Math.abs(t.amount))) : fmt(t.amount);
         const desc = escHtml(t.raw_description.substring(0, 50));
         const cat = escHtml(t.category);
-        return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta"><span class="tx-tag">${cat}</span> &nbsp; ${date} &nbsp; #${t.id}</div></div><div style="display:flex;align-items:center;gap:8px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt} руб.</div><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, '${cat.replace(/'/g,"\\'")}', ${isIncome})">↻</button></div></div>`;
+        const notes = t.notes ? `<div class="tx-notes">${escHtml(t.notes)}</div>` : "";
+        return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta"><span class="tx-tag">${cat}</span> &nbsp; ${date} &nbsp; #${t.id}</div>${notes}</div><div style="display:flex;align-items:center;gap:4px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt}</div><div class="tx-actions"><button class="act-btn act-btn-blue" onclick="openEditModal(${t.id})" title="Редактировать">✎</button><button class="act-btn act-btn-del" onclick="deleteTx(${t.id})" title="Удалить">✕</button><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, '${cat.replace(/'/g,"\\'")}', ${isIncome})" title="Повторить">↻</button></div></div></div>`;
     }).join("");
 
-    // Render pagination
+    // Pagination
     if (totalPages <= 1) { document.getElementById("tx-pagination").innerHTML = ""; return; }
     let pg = '<div class="pagination">';
     pg += `<button class="page-btn" onclick="goTxPage(${txPage - 1})" ${txPage <= 1 ? 'disabled' : ''}>◀</button>`;
@@ -727,6 +795,47 @@ async function repeatTx(desc, amount, category, isIncome) {
     } catch (e) { alert("Ошибка повтора"); }
 }
 
+// ─── Edit Transaction Modal ─────────────────────────────
+function openEditModal(txId) {
+    const tx = allTxns.find(t => t.id === txId);
+    if (!tx) return;
+    document.getElementById("edit-id").value = tx.id;
+    document.getElementById("edit-desc").value = tx.raw_description;
+    document.getElementById("edit-amount").value = Math.abs(tx.amount);
+    // Set category in select
+    const sel = document.getElementById("edit-cat");
+    const allCats = tx.amount < 0 ? incomeCategories : expenseCategories;
+    fillCatSelect("edit-cat", allCats);
+    sel.value = tx.category;
+    document.getElementById("editModal").classList.remove("hidden");
+}
+function closeEditModal() { document.getElementById("editModal").classList.add("hidden"); }
+
+async function saveEdit() {
+    const id = parseInt(document.getElementById("edit-id").value);
+    const desc = document.getElementById("edit-desc").value.trim();
+    const amount = parseFloat(document.getElementById("edit-amount").value);
+    const category = document.getElementById("edit-cat").value;
+    if (!desc || !amount || amount <= 0) { alert("Заполните все поля корректно"); return; }
+    try {
+        const tx = allTxns.find(t => t.id === id);
+        const finalAmount = tx && tx.amount < 0 ? -amount : amount;
+        await fetch("/api/transactions/edit", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id, description: desc, amount: finalAmount, category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        closeEditModal();
+        loaded.tx = false; loadTransactions();
+    } catch (e) { alert("Ошибка сохранения"); }
+}
+
+// ─── Delete Transaction ──────────────────────────────────
+async function deleteTx(txId) {
+    const ok = await showConfirm("Удалить операцию #" + txId + "?");
+    if (!ok) return;
+    try {
+        await fetch("/api/transactions/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id: txId }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        loaded.tx = false; loadTransactions();
+    } catch (e) { alert("Ошибка удаления"); }
+}
+
 // ─── Budgets ─────────────────────────────────────────────
 async function loadBudgets() {
     try {
@@ -742,7 +851,8 @@ async function loadBudgets() {
 }
 
 async function deleteBudget(category) {
-    if (!confirm('Удалить бюджет «' + category + '»?')) return;
+    const ok = await showConfirm('Удалить бюджет «' + category + '»?');
+    if (!ok) return;
     try {
         await fetch("/api/budgets/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         loaded.budgets = false; loadBudgets();
@@ -787,7 +897,8 @@ async function topupGoal(name, idx) {
 }
 
 async function deleteGoal(name) {
-    if (!confirm('Удалить цель «' + name + '»?')) return;
+    const ok = await showConfirm('Удалить цель «' + name + '»?');
+    if (!ok) return;
     try {
         await fetch("/api/goals/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         loaded.goals = false; loadGoals();
@@ -846,7 +957,8 @@ async function saveDateSub(subId) {
 }
 
 async function deleteSub(name) {
-    if (!confirm('Удалить подписку "' + name + '"?')) return;
+    const ok = await showConfirm('Удалить подписку «' + name + '»?');
+    if (!ok) return;
     try {
         await fetch("/api/subscriptions/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         loaded.subs = false; loadSubscriptions();
@@ -919,17 +1031,20 @@ async function loadRecommendations() {
 // ─── Add Expense ─────────────────────────────────────────
 async function addExpense() {
     const desc = document.getElementById("exp-desc").value.trim();
-    const amount = document.getElementById("exp-amount").value;
+    const amount = parseFloat(document.getElementById("exp-amount").value);
     const category = document.getElementById("exp-cat").value;
+    const notes = document.getElementById("exp-notes").value.trim();
     const msgEl = document.getElementById("exp-msg");
     const btn = document.getElementById("exp-btn");
-    if (!desc || !amount) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание и сумму</div>'; return; }
+    if (!desc) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание</div>'; return; }
+    if (!amount || amount <= 0) { msgEl.innerHTML = '<div class="form-msg err">Сумма должна быть больше 0</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
-        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount: parseFloat(amount), category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-        msgEl.innerHTML = '<div class="form-msg ok">✓ ' + escHtml(desc) + ' — ' + fmt(parseFloat(amount)) + ' руб.</div>';
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category, notes }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msgEl.innerHTML = '<div class="form-msg ok">✓ ' + escHtml(desc) + ' — ' + fmt(amount) + ' руб.</div>';
         document.getElementById("exp-desc").value = "";
         document.getElementById("exp-amount").value = "";
+        document.getElementById("exp-notes").value = "";
         loaded.tx = false; setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
         loadTransactions();
     } catch (e) { msgEl.innerHTML = '<div class="form-msg err">Ошибка: ' + e.message + '</div>'; }
@@ -963,7 +1078,9 @@ async function addGoal() {
     const deadline = document.getElementById("goal-deadline").value || null;
     const msgEl = document.getElementById("goal-msg");
     const btn = document.getElementById("goal-btn");
-    if (!name || !target) { msgEl.innerHTML = '<div class="form-msg err">Заполните название и сумму</div>'; return; }
+    if (!name) { msgEl.innerHTML = '<div class="form-msg err">Заполните название</div>'; return; }
+    if (!target || parseFloat(target) <= 0) { msgEl.innerHTML = '<div class="form-msg err">Сумма должна быть больше 0</div>'; return; }
+    if (deadline && new Date(deadline) <= new Date()) { msgEl.innerHTML = '<div class="form-msg err">Дедлайн должен быть в будущем</div>'; return; }
     btn.disabled = true; btn.textContent = "Создаю...";
     try {
         await fetch("/api/goals", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name, target_amount: parseFloat(target), deadline }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
@@ -981,7 +1098,7 @@ async function addBudget() {
     const limit = document.getElementById("bgt-limit").value;
     const msgEl = document.getElementById("bgt-msg");
     const btn = document.getElementById("bgt-btn");
-    if (!limit) { msgEl.innerHTML = '<div class="form-msg err">Укажите лимит</div>'; return; }
+    if (!limit || parseFloat(limit) <= 0) { msgEl.innerHTML = '<div class="form-msg err">Лимит должен быть больше 0</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
         await fetch("/api/budgets", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ category, monthly_limit: parseFloat(limit) }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
@@ -995,15 +1112,16 @@ async function addBudget() {
 // ─── Add Income ──────────────────────────────────────────
 async function addIncome() {
     const desc = document.getElementById("inc-desc").value.trim();
-    const amount = document.getElementById("inc-amount").value;
+    const amount = parseFloat(document.getElementById("inc-amount").value);
     const category = document.getElementById("inc-cat").value;
     const msgEl = document.getElementById("inc-msg");
     const btn = document.getElementById("inc-btn");
-    if (!desc || !amount) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание и сумму</div>'; return; }
+    if (!desc) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание</div>'; return; }
+    if (!amount || amount <= 0) { msgEl.innerHTML = '<div class="form-msg err">Сумма должна быть больше 0</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
-        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount: parseFloat(amount), category, is_income: true }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-        msgEl.innerHTML = '<div class="form-msg ok">✓ +' + fmt(parseFloat(amount)) + ' руб. — ' + escHtml(desc) + '</div>';
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category, is_income: true }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msgEl.innerHTML = '<div class="form-msg ok">✓ +' + fmt(amount) + ' руб. — ' + escHtml(desc) + '</div>';
         document.getElementById("inc-desc").value = "";
         document.getElementById("inc-amount").value = "";
         loaded.tx = false; setTimeout(() => { msgEl.innerHTML = ""; }, 3000);
@@ -1012,56 +1130,56 @@ async function addIncome() {
     btn.disabled = false; btn.textContent = "Записать доход";
 }
 
-// ─── Deposit Portfolio ───────────────────────────────────
-let savedDeposits = JSON.parse(localStorage.getItem("deposits") || "[]");
+// ─── Deposit Portfolio (сохраняется в БД) ───────────────
+let savedDeposits = [];
+
+async function loadDeposits() {
+    try {
+        savedDeposits = await api("/api/deposits"); loaded.deps = true;
+        renderPortfolio();
+    } catch (e) { console.error("Deposits error:", e); }
+}
 
 function renderPortfolio() {
     const el = document.getElementById("dep-portfolio");
     if (!savedDeposits.length) { el.innerHTML = '<div class="card empty">Добавьте вклады для расчёта общего дохода</div>'; return; }
     let totalDaily = 0, totalMonthly = 0, totalAmount = 0, totalInterest = 0;
-    savedDeposits.forEach(d => { totalDaily += d.dailyIncome; totalMonthly += d.monthlyIncome; totalAmount += d.amount; totalInterest += d.totalInterest; });
-    const items = savedDeposits.map((d, i) => {
-        return `<div class="dep-saved-item"><div><b>${escHtml(d.bank || "Вклад")}</b><div style="font-size:12px;color:var(--tg-theme-hint-color,#999);margin-top:2px">${fmt(d.amount)} руб. · ${d.rate}% · ${d.months} мес.${d.cap ? " · капит." : ""}</div></div><div style="text-align:right"><div style="font-weight:600;color:#34c759">+${d.dailyIncome.toFixed(2)}/день</div><div style="font-size:12px;color:var(--tg-theme-hint-color,#999)">+${fmt(d.monthlyIncome)}/мес.</div><button class="act-btn act-btn-del" onclick="removeDeposit(${i})" style="margin-top:4px">✕</button></div></div>`;
+    savedDeposits.forEach(d => { totalDaily += d.daily_income; totalMonthly += d.monthly_income; totalAmount += d.amount; totalInterest += d.total_interest; });
+    const items = savedDeposits.map(d => {
+        return `<div class="dep-saved-item"><div><b>${escHtml(d.bank || "Вклад")}</b><div style="font-size:12px;color:var(--tg-theme-hint-color,#999);margin-top:2px">${fmt(d.amount)} руб. · ${d.rate}% · ${d.months} мес.${d.cap ? " · капит." : ""}</div></div><div style="text-align:right"><div style="font-weight:600;color:#34c759">+${d.daily_income.toFixed(2)}/день</div><div style="font-size:12px;color:var(--tg-theme-hint-color,#999)">+${fmt(d.monthly_income)}/мес.</div><button class="act-btn act-btn-del" onclick="removeDeposit(${d.id})" style="margin-top:4px">✕</button></div></div>`;
     }).join("");
     el.innerHTML = `<div class="card"><div class="dep-result-grid"><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${totalDaily.toFixed(2)}</div><div class="dep-stat-label">руб./день</div></div><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${fmt(totalMonthly)}</div><div class="dep-stat-label">руб./мес.</div></div><div class="card dep-stat"><div class="dep-stat-value">${fmt(totalAmount)}</div><div class="dep-stat-label">вложено</div></div><div class="card dep-stat"><div class="dep-stat-value" style="color:#34c759">+${fmt(totalInterest)}</div><div class="dep-stat-label">общий доход</div></div></div></div><div class="card"><div class="card-title">Вклады (${savedDeposits.length})</div>${items}</div>`;
 }
 
-function removeDeposit(idx) {
-    savedDeposits.splice(idx, 1);
-    localStorage.setItem("deposits", JSON.stringify(savedDeposits));
-    renderPortfolio();
+async function removeDeposit(depId) {
+    const ok = await showConfirm("Удалить вклад?");
+    if (!ok) return;
+    try {
+        await fetch("/api/deposits/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id: depId }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        loaded.deps = false; loadDeposits();
+    } catch (e) { alert("Ошибка удаления"); }
 }
 
-function calcAndSaveDeposit() {
+async function calcAndSaveDeposit() {
     const bank = document.getElementById("dep-bank").value.trim() || "Вклад";
     const amount = parseFloat(document.getElementById("dep-amount").value);
     const rate = parseFloat(document.getElementById("dep-rate").value);
     const months = parseInt(document.getElementById("dep-months").value);
     const cap = document.getElementById("dep-cap").checked;
-    if (!amount || !rate || !months) { alert("Заполните сумму, ставку и срок"); return; }
+    if (!amount || amount <= 0) { alert("Укажите корректную сумму"); return; }
+    if (!rate || rate <= 0) { alert("Укажите корректную ставку"); return; }
+    if (!months || months <= 0) { alert("Укажите корректный срок"); return; }
 
-    let finalAmount;
-    if (cap) {
-        finalAmount = amount * Math.pow(1 + rate / 100 / 12, months);
-    } else {
-        finalAmount = amount + (amount * rate / 100 / 365 * months * 30);
-    }
-    const totalInterest = finalAmount - amount;
-    const totalDays = months * 30;
-    const dailyIncome = totalInterest / totalDays;
-    const monthlyIncome = totalInterest / months;
-
-    savedDeposits.push({ bank, amount, rate, months, cap, dailyIncome, monthlyIncome, totalInterest });
-    localStorage.setItem("deposits", JSON.stringify(savedDeposits));
-    document.getElementById("dep-bank").value = "";
-    document.getElementById("dep-amount").value = "";
-    document.getElementById("dep-rate").value = "";
-    document.getElementById("dep-months").value = "";
-    document.getElementById("dep-cap").checked = false;
-    renderPortfolio();
+    try {
+        await fetch("/api/deposits", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ bank, amount, rate, months, cap }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        document.getElementById("dep-bank").value = "";
+        document.getElementById("dep-amount").value = "";
+        document.getElementById("dep-rate").value = "";
+        document.getElementById("dep-months").value = "";
+        document.getElementById("dep-cap").checked = false;
+        loaded.deps = false; loadDeposits();
+    } catch (e) { alert("Ошибка сохранения"); }
 }
-
-renderPortfolio();
 
 // ─── Export CSV ──────────────────────────────────────────
 function downloadCSV() {
@@ -1069,7 +1187,8 @@ function downloadCSV() {
     window.open(url, "_blank");
 }
 
-// Start — load analytics immediately
+// Start — load categories + analytics
+loadCategories();
 loadAnalytics("month");
 </script>
 </body>

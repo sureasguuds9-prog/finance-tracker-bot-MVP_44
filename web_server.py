@@ -26,6 +26,8 @@ from database import (
     get_achievements,
     get_total_points,
     add_transaction,
+    update_transaction,
+    delete_transaction,
     add_subscription,
     create_challenge,
     add_goal,
@@ -34,6 +36,9 @@ from database import (
     delete_subscription,
     delete_budget,
     delete_goal,
+    get_deposits,
+    add_deposit,
+    delete_deposit,
 )
 from analytics import (
     get_summary_this_month,
@@ -521,6 +526,7 @@ async def handle_add_transaction(request):
     amount = body.get("amount")
     category = body.get("category", "").strip()
     is_income = body.get("is_income", False)
+    notes = body.get("notes", "").strip()
 
     if not description or not amount or not category:
         return _json_response({"error": "description, amount and category required"}, 400)
@@ -538,7 +544,7 @@ async def handle_add_transaction(request):
         amount = -amount
 
     tx_id = await asyncio.to_thread(
-        add_transaction, description, amount, category, "", uid
+        add_transaction, description, amount, category, notes, uid
     )
     return _json_response({"ok": True, "id": tx_id})
 
@@ -817,6 +823,143 @@ async def handle_forecast(request):
     })
 
 
+async def handle_edit_transaction(request):
+    """Редактировать транзакцию: POST /api/transactions/edit {id, amount?, category?, description?}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    tx_id = body.get("id")
+    if not tx_id:
+        return _json_response({"error": "id required"}, 400)
+
+    kwargs = {}
+    if "amount" in body:
+        try:
+            kwargs["amount"] = float(body["amount"])
+        except (ValueError, TypeError):
+            return _json_response({"error": "invalid amount"}, 400)
+    if "category" in body and body["category"]:
+        kwargs["category"] = body["category"].strip()
+    if "description" in body and body["description"]:
+        kwargs["raw_description"] = body["description"].strip()
+
+    if not kwargs:
+        return _json_response({"error": "nothing to update"}, 400)
+
+    ok = await asyncio.to_thread(update_transaction, int(tx_id), uid, **kwargs)
+    if not ok:
+        return _json_response({"error": "transaction not found"}, 404)
+    return _json_response({"ok": True})
+
+
+async def handle_delete_transaction(request):
+    """Удалить транзакцию: POST /api/transactions/delete {id}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    tx_id = body.get("id")
+    if not tx_id:
+        return _json_response({"error": "id required"}, 400)
+
+    ok = await asyncio.to_thread(delete_transaction, int(tx_id), uid)
+    if not ok:
+        return _json_response({"error": "transaction not found"}, 404)
+    return _json_response({"ok": True})
+
+
+# ─── Categories (единый список) ─────────────────────────
+
+
+EXPENSE_CATEGORIES = [
+    "Продукты", "Еда и напитки", "Транспорт", "Развлечения",
+    "Коммунальные услуги", "Здоровье", "Одежда", "Образование",
+    "Подписки", "Красота и уход", "Дом и ремонт", "Дети",
+    "Путешествия", "Подарки", "Домашние животные",
+    "Техника и электроника", "Переводы и комиссии", "Алкоголь", "Другое",
+]
+INCOME_CATEGORIES = [
+    "Доход", "Зарплата", "Фриланс", "Подарок", "Кэшбэк", "Инвестиции", "Другое",
+]
+
+
+async def handle_categories(request):
+    """Список категорий: GET /api/categories."""
+    return _json_response({
+        "expense": EXPENSE_CATEGORIES,
+        "income": INCOME_CATEGORIES,
+    })
+
+
+# ─── Deposits (портфель вкладов) ─────────────────────────
+
+
+async def handle_deposits(request):
+    """Получить вклады: GET /api/deposits."""
+    uid = request["user_id"]
+    deps = await asyncio.to_thread(get_deposits, uid)
+    return _json_response(deps)
+
+
+async def handle_add_deposit(request):
+    """Добавить вклад: POST /api/deposits {bank, amount, rate, months, cap}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+
+    bank = body.get("bank", "Вклад").strip()
+    try:
+        amount = float(body.get("amount", 0))
+        rate = float(body.get("rate", 0))
+        months = int(body.get("months", 0))
+    except (ValueError, TypeError):
+        return _json_response({"error": "invalid numbers"}, 400)
+
+    if amount <= 0 or rate <= 0 or months <= 0:
+        return _json_response({"error": "amount, rate, months must be > 0"}, 400)
+
+    cap = bool(body.get("cap", False))
+
+    # Расчёт
+    if cap:
+        final_amount = amount * ((1 + rate / 100 / 12) ** months)
+    else:
+        final_amount = amount + (amount * rate / 100 / 365 * months * 30)
+    total_interest = final_amount - amount
+    total_days = months * 30
+    daily_income = total_interest / max(total_days, 1)
+    monthly_income = total_interest / max(months, 1)
+
+    dep_id = await asyncio.to_thread(
+        add_deposit, uid, bank, amount, rate, months, cap,
+        round(daily_income, 4), round(monthly_income, 2), round(total_interest, 2),
+    )
+    return _json_response({"ok": True, "id": dep_id})
+
+
+async def handle_delete_deposit(request):
+    """Удалить вклад: POST /api/deposits/delete {id}."""
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    dep_id = body.get("id")
+    if not dep_id:
+        return _json_response({"error": "id required"}, 400)
+    ok = await asyncio.to_thread(delete_deposit, uid, int(dep_id))
+    if not ok:
+        return _json_response({"error": "deposit not found"}, 404)
+    return _json_response({"ok": True})
+
+
 async def handle_recommendations(request):
     """AI-рекомендации по расходам: GET /api/recommendations."""
     uid = request["user_id"]
@@ -912,6 +1055,12 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_get("/api/trends", handle_trends)
     app.router.add_get("/api/forecast", handle_forecast)
     app.router.add_get("/api/recommendations", handle_recommendations)
+    app.router.add_post("/api/transactions/edit", handle_edit_transaction)
+    app.router.add_post("/api/transactions/delete", handle_delete_transaction)
+    app.router.add_get("/api/categories", handle_categories)
+    app.router.add_get("/api/deposits", handle_deposits)
+    app.router.add_post("/api/deposits", handle_add_deposit)
+    app.router.add_post("/api/deposits/delete", handle_delete_deposit)
 
     return app
 

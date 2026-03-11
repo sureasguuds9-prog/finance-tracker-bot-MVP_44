@@ -142,7 +142,8 @@ async def cmd_help(message: Message):
         "/challenge — создать челлендж\n"
         "/challenges — мои челленджи\n"
         "/convert 100 USD — конвертер валют\n"
-        "/export — скачать CSV\n\n"
+        "/export — скачать CSV\n"
+        "/news — что нового в приложении\n\n"
         "💡 <i>Расходы, подписки, челленджи и CSV — "
         "также доступны в Mini App (/analytics)</i>",
         parse_mode="HTML",
@@ -1411,6 +1412,62 @@ async def cmd_broadcast(message: Message):
     )
 
 
+# ─── Новости / Changelog ──────────────────────────────────
+
+
+APP_NEWS = [
+    {
+        "version": "3.0",
+        "date": "2026-03-11",
+        "items": [
+            "📝 Запись расходов и доходов прямо в Mini App",
+            "✏️ Редактирование и удаление операций в Mini App",
+            "📅 Фильтр операций по дате",
+            "🏦 Портфель вкладов сохраняется на сервере",
+            "📋 Заметки к операциям",
+            "✅ Улучшенные формы с валидацией",
+            "📂 Категории загружаются с сервера",
+        ],
+    },
+    {
+        "version": "2.5",
+        "date": "2026-03-09",
+        "items": [
+            "📊 Тренды и прогнозы расходов",
+            "💡 AI-рекомендации по экономии",
+            "🔔 Уведомления о подписках и бюджетах",
+            "🏦 Калькулятор вкладов",
+            "📄 Пагинация операций (15 на страницу)",
+            "📢 Рассылка обновлений (broadcast)",
+        ],
+    },
+    {
+        "version": "2.0",
+        "date": "2026-03-06",
+        "items": [
+            "🌐 Mini App — аналитика в браузере",
+            "🎯 Цели накопления",
+            "💳 Управление подписками",
+            "📊 Бюджеты по категориям",
+            "🏆 Челленджи и достижения",
+        ],
+    },
+]
+
+
+@router.message(Command("news"))
+async def cmd_news(message: Message):
+    """Показать последние обновления приложения."""
+    lines = ["📰 <b>Что нового в Smart Finance Tracker</b>\n"]
+    for release in APP_NEWS:
+        lines.append(f"<b>v{release['version']}</b>  ({release['date']})")
+        for item in release["items"]:
+            lines.append(f"  • {item}")
+        lines.append("")
+    lines.append("Следите за обновлениями! 🚀")
+    await message.answer("\n".join(lines), parse_mode="HTML")
+
+
 # ─── Уведомления (фоновая задача) ─────────────────────────
 
 
@@ -1497,6 +1554,7 @@ async def main():
         BotCommand(command="income", description="Записать доход"),
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
+        BotCommand(command="news", description="Что нового"),
     ]
     if WEBAPP_URL:
         commands.insert(2, BotCommand(command="analytics", description="📊 Открыть Mini App"))

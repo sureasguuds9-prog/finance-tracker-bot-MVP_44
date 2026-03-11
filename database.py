@@ -212,6 +212,40 @@ def init_db():
             )
         """)
 
+    # Таблица вкладов
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS deposits (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                bank TEXT NOT NULL,
+                amount DOUBLE PRECISION NOT NULL,
+                rate DOUBLE PRECISION NOT NULL,
+                months INTEGER NOT NULL,
+                cap BOOLEAN NOT NULL DEFAULT FALSE,
+                daily_income DOUBLE PRECISION NOT NULL DEFAULT 0,
+                monthly_income DOUBLE PRECISION NOT NULL DEFAULT 0,
+                total_interest DOUBLE PRECISION NOT NULL DEFAULT 0,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS deposits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                bank TEXT NOT NULL,
+                amount REAL NOT NULL,
+                rate REAL NOT NULL,
+                months INTEGER NOT NULL,
+                cap INTEGER NOT NULL DEFAULT 0,
+                daily_income REAL NOT NULL DEFAULT 0,
+                monthly_income REAL NOT NULL DEFAULT 0,
+                total_interest REAL NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
     conn.commit()
     cur.close()
     conn.close()
@@ -753,3 +787,65 @@ def get_total_points(user_id: int) -> int:
     cur.close()
     conn.close()
     return total
+
+
+# ─── Вклады ────────────────────────────────────────────────────
+
+
+def add_deposit(user_id: int, bank: str, amount: float, rate: float,
+                months: int, cap: bool, daily_income: float,
+                monthly_income: float, total_interest: float) -> int:
+    """Добавить вклад. Возвращает id."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cap_val = cap if USE_POSTGRES else int(cap)
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO deposits (user_id, bank, amount, rate, months, cap, daily_income, monthly_income, total_interest) "
+            f"VALUES ({_ph(9)}) RETURNING id",
+            (user_id, bank, amount, rate, months, cap_val, daily_income, monthly_income, total_interest),
+        )
+        did = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO deposits (user_id, bank, amount, rate, months, cap, daily_income, monthly_income, total_interest) "
+            f"VALUES ({_ph(9)})",
+            (user_id, bank, amount, rate, months, cap_val, daily_income, monthly_income, total_interest),
+        )
+        did = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return did
+
+
+def get_deposits(user_id: int) -> list[dict]:
+    """Получить все вклады пользователя."""
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM deposits WHERE user_id = {_ph()} ORDER BY created_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def delete_deposit(user_id: int, deposit_id: int) -> bool:
+    """Удалить вклад."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM deposits WHERE id = {_ph()} AND user_id = {_ph()}",
+        (deposit_id, user_id),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
