@@ -329,10 +329,6 @@
         .confirm-yes { background: #ff3b30; color: #fff; }
         .confirm-no { background: var(--tg-theme-secondary-bg-color, #e0e0e0); color: var(--tg-theme-text-color, #000); }
         /* Date filter */
-        .date-filter { display: flex; gap: 6px; margin-bottom: 10px; align-items: center; }
-        .date-filter input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; }
-        .date-filter button { padding: 8px 12px; border: none; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
-        .date-filter .reset-btn { background: var(--tg-theme-secondary-bg-color, #e0e0e0); color: var(--tg-theme-text-color, #000); }
         /* Tx notes */
         .tx-notes { font-size: 11px; color: var(--tg-theme-link-color, #2481cc); margin-top: 2px; font-style: italic; }
         /* Tx action buttons */
@@ -343,11 +339,6 @@
         @keyframes spin { to { transform: rotate(360deg); } }
         .empty { text-align: center; padding: 40px; color: var(--tg-theme-hint-color, #999); }
 
-        /* Search bar */
-        .search-bar { margin-bottom: 10px; position: relative; }
-        .search-bar .form-input { width: 100%; padding-left: 14px; }
-        #tx-search-results { max-height: 300px; overflow-y: auto; }
-        #tx-search-results .tx-item { border-left: 3px solid var(--tg-theme-link-color, #2481cc); }
 
         /* Report */
         .report-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -612,19 +603,6 @@
         </div>
         <button class="form-btn" id="inc-btn" onclick="addIncome()" style="background:#34c759">Записать доход</button>
         <div id="inc-msg"></div>
-    </div>
-    <div class="search-bar">
-        <div class="form-row" style="gap:6px;margin-bottom:6px">
-            <input type="text" class="form-input" id="tx-search" placeholder="🔍 Поиск по названию..." oninput="debounceSearch()" style="flex:1">
-        </div>
-        <div id="tx-search-results" style="display:none"></div>
-    </div>
-    <div style="font-size:12px;color:var(--tg-theme-hint-color,#999);margin-bottom:6px">📅 Фильтр по дате</div>
-    <div class="date-filter">
-        <input type="date" id="tx-date-from" title="С даты">
-        <input type="date" id="tx-date-to" title="По дату">
-        <button onclick="applyDateFilter()">OK</button>
-        <button class="reset-btn" onclick="resetDateFilter()">Сброс</button>
     </div>
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
@@ -1018,32 +996,14 @@ async function loadAnalytics(period) {
 // ─── Transactions ────────────────────────────────────────
 let allTxns = [];
 let txPage = 1;
-let txDateFrom = "";
-let txDateTo = "";
 const TX_PER_PAGE = 15;
 
-function applyDateFilter() {
-    txDateFrom = document.getElementById("tx-date-from").value;
-    txDateTo = document.getElementById("tx-date-to").value;
-    txPage = 1;
-    renderTxList();
-}
-function resetDateFilter() {
-    txDateFrom = ""; txDateTo = "";
-    document.getElementById("tx-date-from").value = "";
-    document.getElementById("tx-date-to").value = "";
-    txPage = 1;
-    renderTxList();
-}
 
 
 function goTxPage(p) { txPage = p; renderTxList(); window.scrollTo(0, 0); }
 
 function renderTxList() {
     let filtered = [...allTxns];
-    // Date range filter
-    if (txDateFrom) filtered = filtered.filter(t => t.created_at.slice(0, 10) >= txDateFrom);
-    if (txDateTo) filtered = filtered.filter(t => t.created_at.slice(0, 10) <= txDateTo);
 
     if (!filtered.length) { document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; document.getElementById("tx-pagination").innerHTML = ""; return; }
 
@@ -1488,36 +1448,6 @@ function downloadCSV() {
     window.open(url, "_blank");
 }
 
-// ─── Search transactions ─────────────────────────────────
-let searchTimer = null;
-function debounceSearch() {
-    clearTimeout(searchTimer);
-    const q = document.getElementById("tx-search").value.trim();
-    const res = document.getElementById("tx-search-results");
-    if (q.length < 2) { res.style.display = "none"; res.innerHTML = ""; return; }
-    searchTimer = setTimeout(() => searchTx(q), 400);
-}
-
-async function searchTx(q) {
-    const res = document.getElementById("tx-search-results");
-    try {
-        const data = await api("/api/transactions/search?q=" + encodeURIComponent(q));
-        const items = data.results || [];
-        if (!items.length) { res.innerHTML = '<div class="empty" style="padding:16px">Ничего не найдено</div>'; res.style.display = "block"; return; }
-        res.innerHTML = items.slice(0, 20).map(t => {
-            const sign = t.amount < 0 ? "" : "+";
-            const color = t.amount < 0 ? "#ff3b30" : "#34c759";
-            const date = new Date(t.created_at).toLocaleDateString("ru-RU", {day:"numeric",month:"short"});
-            return `<div class="tx-item" style="padding:8px 10px;border-bottom:1px solid var(--tg-theme-secondary-bg-color,#eee)">
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                    <div>${escHtml(t.raw_description||"")} <span style="font-size:12px;color:var(--tg-theme-hint-color,#999)">${date}</span></div>
-                    <div style="font-weight:700;color:${color}">${sign}${fmt(Math.abs(t.amount))}</div>
-                </div>
-            </div>`;
-        }).join("");
-        res.style.display = "block";
-    } catch(e) { res.innerHTML = '<div class="empty" style="padding:16px">Ошибка поиска</div>'; res.style.display = "block"; }
-}
 
 // ─── Yearly Report ───────────────────────────────────────
 let reportMonthChart = null;
