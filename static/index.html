@@ -282,23 +282,13 @@
         .cat-card-fill { height: 100%; border-radius: 2px; background: #fff; }
 
         /* Wallets */
-        .wallet-card { background: linear-gradient(135deg, #1a1a2e, #16213e); border-radius: 14px; padding: 18px; margin-bottom: 10px; color: #fff; position: relative; }
-        .wallet-name { font-size: 14px; opacity: 0.8; }
-        .wallet-balance { font-size: 26px; font-weight: 800; margin-top: 6px; }
         .wallet-type { font-size: 11px; opacity: 0.6; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
-        .wallet-del { position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,0.15); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 14px; }
         .transfer-card { background: var(--tg-theme-secondary-bg-color, #f5f5f5); border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 13px; }
 
         /* Templates */
         .tpl-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--tg-theme-secondary-bg-color, #f5f5f5); border-radius: 10px; margin-bottom: 8px; }
         .tpl-apply { padding: 6px 14px; border: none; border-radius: 8px; background: #34c759; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
         /* Challenge type buttons */
-        .ch-type-btn { flex: 1; padding: 8px 6px; border: 1px solid var(--tg-theme-hint-color, #ccc); border-radius: 10px; background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
-        .ch-type-btn.active { background: #FF6384; color: #fff; border-color: #FF6384; }
-        .ch-card { padding: 14px; border-radius: 12px; margin-bottom: 10px; background: linear-gradient(135deg, #FF6384 0%, #FF4567 100%); color: #fff; }
-        .ch-card.done { background: linear-gradient(135deg, #34c759 0%, #26A69A 100%); }
-        .ch-progress { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.3); margin-top: 8px; overflow: hidden; }
-        .ch-progress-fill { height: 100%; border-radius: 3px; background: #fff; transition: width 0.3s; }
         /* Analytics sub-tabs */
         .an-tabs { display: flex; gap: 4px; margin-bottom: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
         .an-tab { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: all 0.2s; }
@@ -360,6 +350,8 @@
         /* Search bar */
         .search-bar { margin-bottom: 10px; position: relative; }
         .search-bar .form-input { width: 100%; padding-left: 14px; }
+        .cat-chip { padding: 6px 12px; border-radius: 16px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+        .cat-chip.active { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); border-color: transparent; }
         #tx-search-results { max-height: 300px; overflow-y: auto; }
         #tx-search-results .tx-item { border-left: 3px solid var(--tg-theme-link-color, #2481cc); }
 
@@ -403,7 +395,6 @@
         .compare-cat-vals { font-size: 11px; color: var(--tg-theme-hint-color,#999); min-width: 90px; text-align: right; }
 
         /* Badge cards */
-        .badge-card { display: inline-flex; flex-direction: column; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); min-width: 80px; }
         .badge-icon { font-size: 26px; margin-bottom: 2px; }
         .badge-name { font-size: 11px; font-weight: 600; text-align: center; }
         .badge-pts { font-size: 10px; color: var(--tg-theme-hint-color, #999); }
@@ -469,9 +460,7 @@
     <div class="nav-menu-item" data-section="sec-goals" onclick="goTo(this)"><span class="nav-menu-label">Цели</span></div>
     <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-label">Подписки</span></div>
     <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-label">Валюты</span></div>
-    <div class="nav-menu-item" data-section="sec-wallets" onclick="goTo(this)"><span class="nav-menu-label">Кошельки</span></div>
     <div class="nav-menu-item" data-section="sec-deposits" onclick="goTo(this)"><span class="nav-menu-label">Вклады</span></div>
-    <div class="nav-menu-item" data-section="sec-challenges" onclick="goTo(this)"><span class="nav-menu-label">Челленджи</span></div>
     <div class="nav-menu-item" data-section="sec-shopping" onclick="goTo(this)"><span class="nav-menu-label">Покупки</span></div>
     <div class="nav-menu-item" data-section="sec-debts" onclick="goTo(this)"><span class="nav-menu-label">Долги</span></div>
     <div class="nav-menu-item" data-section="sec-tips" onclick="goTo(this)"><span class="nav-menu-label">Чаевые</span></div>
@@ -634,10 +623,10 @@
     </div>
     <div class="search-bar">
         <div class="form-row" style="gap:6px;margin-bottom:6px">
-            <input type="text" class="form-input" id="tx-search" placeholder="Поиск по операциям..." oninput="debounceSearch()" style="flex:1">
-            <select class="form-select" id="tx-search-cat" onchange="debounceSearch()" style="max-width:130px">
-                <option value="">Все категории</option>
-            </select>
+            <input type="text" class="form-input" id="tx-search" placeholder="🔍 Поиск по операциям..." oninput="debounceSearch()" style="flex:1">
+        </div>
+        <div id="tx-cat-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+            <button class="cat-chip active" data-cat="" onclick="selectSearchCat(this)">Все</button>
         </div>
         <div id="tx-search-results" style="display:none"></div>
     </div>
@@ -723,43 +712,6 @@
 </div>
 
 <!-- ═══ Wallets ═══ -->
-<div id="sec-wallets" class="section">
-    <div class="section-header"><span class="section-header-title">Кошельки</span></div>
-    <div id="wallets-list"></div>
-    <div class="card add-form">
-        <div class="card-title">Добавить кошелёк</div>
-        <div class="form-row">
-            <input type="text" class="form-input" id="wal-name" placeholder="Название (Сбер, Наличные...)">
-        </div>
-        <div class="form-row">
-            <select class="form-select" id="wal-type">
-                <option value="card">Карта</option>
-                <option value="cash">Наличные</option>
-                <option value="deposit">Вклад</option>
-            </select>
-            <input type="number" class="form-input" id="wal-balance" placeholder="Баланс" min="0">
-        </div>
-        <button class="form-btn" onclick="addWallet()">Добавить кошелёк</button>
-        <div id="wal-msg"></div>
-    </div>
-    <div class="card add-form" id="transfer-form">
-        <div class="card-title">Перевод между кошельками</div>
-        <div class="form-row">
-            <select class="form-select" id="tf-from" style="flex:1"></select>
-            <span style="padding:10px;font-size:18px">→</span>
-            <select class="form-select" id="tf-to" style="flex:1"></select>
-        </div>
-        <div class="form-row">
-            <input type="number" class="form-input" id="tf-amount" placeholder="Сумма перевода" min="1">
-        </div>
-        <button class="form-btn" onclick="doTransfer()">Перевести</button>
-        <div id="tf-msg"></div>
-    </div>
-    <div class="card" id="transfers-card" style="display:none">
-        <div class="card-title">История переводов</div>
-        <div id="transfers-list"></div>
-    </div>
-</div>
 
 <!-- ═══ Deposits ═══ -->
 <div id="sec-deposits" class="section">
@@ -787,41 +739,6 @@
 </div>
 
 
-<!-- ═══ Alerts ═══ -->
-<div id="sec-challenges" class="section">
-    <div class="section-header"><span class="section-header-title">Челленджи</span></div>
-    <div id="ch-stats-card" class="card" style="display:none">
-        <div class="card-title">Статистика</div>
-        <div class="summary-row" id="ch-stats-row"></div>
-    </div>
-    <div id="ch-level-card" class="card" style="display:none;margin-bottom:12px">
-        <div style="display:flex;align-items:center;gap:8px">
-            <span id="ch-level-icon" style="font-size:28px"></span>
-            <div style="flex:1"><div id="ch-level-name" style="font-weight:700"></div><div id="ch-level-sub" style="font-size:12px;color:var(--tg-theme-hint-color,#999)"></div></div>
-        </div>
-        <div class="ch-progress" style="margin-top:8px"><div class="ch-progress-fill" id="ch-level-fill" style="width:0;background:linear-gradient(90deg,#FFD700,#FFA000)"></div></div>
-    </div>
-    <div id="badges-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
-    <div class="card add-form">
-        <div class="card-title">Новый челлендж</div>
-        <div class="form-row" style="gap:6px">
-            <button class="ch-type-btn active" data-type="no_spend" onclick="selectChType(this)">Без трат</button>
-            <button class="ch-type-btn" data-type="save_amount" onclick="selectChType(this)">Накопить</button>
-            <button class="ch-type-btn" data-type="no_category" onclick="selectChType(this)">Без категории</button>
-        </div>
-        <div class="form-row" id="ch-cat-row" style="display:none">
-            <select class="form-select" id="ch-cat"></select>
-        </div>
-        <div class="form-row">
-            <input type="number" class="form-input" id="ch-target" placeholder="Цель (руб. или дней)" min="1">
-            <input type="number" class="form-input" id="ch-days" placeholder="Дней" min="1" value="30" style="max-width:80px">
-        </div>
-        <button class="form-btn" onclick="addChallenge()" style="background:#FF6384">Создать челлендж</button>
-        <div id="ch-msg"></div>
-    </div>
-    <div class="loading" id="ch-loading"><div class="spinner"></div>Загрузка...</div>
-    <div id="ch-list"></div>
-</div>
 
 <!-- ═══ Tips Calculator ═══ -->
 <div id="sec-tips" class="section">
@@ -950,12 +867,12 @@ async function loadCategories() {
         fillCatSelect("bgt-cat", expenseCategories);
         fillCatSelect("edit-cat", expenseCategories);
         fillCatSelect("inc-cat", incomeCategories);
-        // Search category filter — "Все категории" + all cats
-        const searchCat = document.getElementById("tx-search-cat");
-        if (searchCat) {
-            searchCat.innerHTML = '<option value="">Все категории</option>' +
-                [...expenseCategories, ...incomeCategories.filter(c => !expenseCategories.includes(c))]
-                    .map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join("");
+        // Search category filter — chip buttons
+        const chipsWrap = document.getElementById("tx-cat-chips");
+        if (chipsWrap) {
+            const allCats = [...expenseCategories, ...incomeCategories.filter(c => !expenseCategories.includes(c))];
+            chipsWrap.innerHTML = '<button class="cat-chip active" data-cat="" onclick="selectSearchCat(this)">Все</button>' +
+                allCats.map(c => `<button class="cat-chip" data-cat="${escHtml(c)}" onclick="selectSearchCat(this)">${escHtml(c)}</button>`).join("");
         }
     } catch (e) { console.error("Categories error:", e); }
 }
@@ -1000,7 +917,6 @@ function lazyLoad(secId) {
     if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
     if (secId === "sec-converter" && !loaded.conv) loadConverter();
     if (secId === "sec-deposits" && !loaded.deps) loadDeposits();
-    if (secId === "sec-challenges" && !loaded.challenges) { loadChallenges(); fillCatSelect("ch-cat", expenseCategories); }
 }
 
 // ─── Analytics sub-tabs ──────────────────────────────────
@@ -1621,13 +1537,20 @@ function downloadCSV() {
 
 // ─── Search transactions ─────────────────────────────────
 let searchTimer = null;
+let searchCatFilter = "";
+function selectSearchCat(btn) {
+    document.querySelectorAll(".cat-chip").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    searchCatFilter = btn.dataset.cat;
+    debounceSearch();
+}
 function debounceSearch() {
     clearTimeout(searchTimer);
     const q = document.getElementById("tx-search").value.trim();
-    const cat = document.getElementById("tx-search-cat").value;
+    const cat = searchCatFilter;
     const res = document.getElementById("tx-search-results");
-    if (q.length < 2) { res.style.display = "none"; res.innerHTML = ""; return; }
-    searchTimer = setTimeout(() => searchTx(q, cat), 400);
+    if (q.length < 2 && !cat) { res.style.display = "none"; res.innerHTML = ""; return; }
+    searchTimer = setTimeout(() => searchTx(q || "", cat), 400);
 }
 
 async function searchTx(q, cat) {
@@ -1746,126 +1669,6 @@ async function loadDailyLimit() {
     } catch (e) { console.error("Daily limit error:", e); }
 }
 
-// ─── Wallets ─────────────────────────────────────────────
-let allWallets = [];
-async function loadWallets() {
-    try {
-        allWallets = await api("/api/wallets"); loaded.wallets = true;
-        if (!allWallets.length) {
-            document.getElementById("wallets-list").innerHTML = '<div class="card empty">Добавьте первый кошелёк</div>';
-        } else {
-            const typeIcons = { card: "💳", cash: "💵", deposit: "🏦" };
-            document.getElementById("wallets-list").innerHTML = allWallets.map(w =>
-                `<div class="wallet-card"><button class="wallet-del" onclick="deleteWal(${w.id})">✕</button><div class="wallet-name">${escHtml(w.name)}</div><div class="wallet-balance">${fmt(w.balance)} ${escHtml(w.currency)}</div><div class="wallet-type">${typeIcons[w.wallet_type]||""} ${escHtml(w.wallet_type)}</div></div>`
-            ).join("");
-        }
-        // Fill transfer selects
-        const opts = allWallets.map(w => `<option value="${w.id}">${escHtml(w.name)}</option>`).join("");
-        document.getElementById("tf-from").innerHTML = opts;
-        document.getElementById("tf-to").innerHTML = opts;
-        // Load transfers
-        try {
-            const transfers = await api("/api/transfers");
-            if (transfers.length) {
-                document.getElementById("transfers-card").style.display = "block";
-                document.getElementById("transfers-list").innerHTML = transfers.slice(0, 10).map(t => {
-                    const d = new Date(t.created_at).toLocaleDateString("ru-RU", {day:"numeric",month:"short"});
-                    return `<div class="transfer-card">${escHtml(t.from_name||"?")} → ${escHtml(t.to_name||"?")} · <b>${fmt(t.amount)} руб.</b> · ${d}</div>`;
-                }).join("");
-            }
-        } catch(e) {}
-    } catch (e) { console.error("Wallets error:", e); }
-}
-
-async function addWallet() {
-    const name = document.getElementById("wal-name").value.trim();
-    const wtype = document.getElementById("wal-type").value;
-    const balance = parseFloat(document.getElementById("wal-balance").value) || 0;
-    const msg = document.getElementById("wal-msg");
-    if (!name) { msg.innerHTML = '<div class="form-msg err">Введите название</div>'; return; }
-    try {
-        await fetch("/api/wallets", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name, wallet_type: wtype, balance }) });
-        msg.innerHTML = '<div class="form-msg ok">Кошелёк добавлен</div>';
-        document.getElementById("wal-name").value = ""; document.getElementById("wal-balance").value = "";
-        loaded.wallets = false; loadWallets();
-        setTimeout(() => msg.innerHTML = "", 2000);
-    } catch(e) { msg.innerHTML = '<div class="form-msg err">Ошибка</div>'; }
-}
-
-async function deleteWal(id) {
-    const ok = await showConfirm("Удалить кошелёк?");
-    if (!ok) return;
-    try {
-        await fetch("/api/wallets/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
-        loaded.wallets = false; loadWallets();
-    } catch(e) { alert("Ошибка"); }
-}
-
-async function doTransfer() {
-    const from = document.getElementById("tf-from").value;
-    const to = document.getElementById("tf-to").value;
-    const amount = parseFloat(document.getElementById("tf-amount").value);
-    const msg = document.getElementById("tf-msg");
-    if (from === to) { msg.innerHTML = '<div class="form-msg err">Выберите разные кошельки</div>'; return; }
-    if (!amount || amount <= 0) { msg.innerHTML = '<div class="form-msg err">Введите сумму</div>'; return; }
-    try {
-        await fetch("/api/transfers", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ from_wallet_id: parseInt(from), to_wallet_id: parseInt(to), amount }) });
-        msg.innerHTML = '<div class="form-msg ok">Переведено!</div>';
-        document.getElementById("tf-amount").value = "";
-        loaded.wallets = false; loadWallets();
-        setTimeout(() => msg.innerHTML = "", 2000);
-    } catch(e) { msg.innerHTML = '<div class="form-msg err">Ошибка</div>'; }
-}
-
-// ─── Challenges ──────────────────────────────────────────
-let chType = "no_spend";
-function selectChType(btn) {
-    document.querySelectorAll(".ch-type-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    chType = btn.dataset.type;
-    document.getElementById("ch-cat-row").style.display = chType === "no_category" ? "flex" : "none";
-    document.getElementById("ch-target").placeholder = chType === "no_spend" ? "Кол-во дней" : "Сумма (руб.)";
-}
-
-async function loadChallenges() {
-    showSkeleton("ch-loading", 2);
-    try {
-        const d = await api("/api/challenges");
-        loaded.challenges = true;
-        document.getElementById("ch-loading").style.display = "none";
-        const all = [...(d.active || []), ...(d.completed || [])];
-        if (!all.length) { document.getElementById("ch-list").innerHTML = '<div class="empty">Нет челленджей</div>'; return; }
-        const typeNames = { no_spend: "Без трат", save_amount: "Накопить", no_category: "Без категории" };
-        document.getElementById("ch-list").innerHTML = all.map(c => {
-            const done = c.status === "completed";
-            const tv = parseFloat(c.target_value) || 1;
-            const cv = parseFloat(c.current_value) || 0;
-            const pct = Math.min(100, Math.round((cv / tv) * 100));
-            const unit = c.type === "no_spend" ? "дней" : c.type === "no_category" ? "дней" : "руб.";
-            const label = c.type === "no_category" && c.category ? `Без: ${c.category}` : (typeNames[c.type] || c.type);
-            return `<div class="ch-card${done ? ' done' : ''}"><div style="display:flex;justify-content:space-between"><b>${label}</b><span>${done ? 'Выполнен' : pct + '%'}</span></div><div style="font-size:13px;margin-top:4px">${fmt(cv)} / ${fmt(tv)} ${unit}</div><div class="ch-progress"><div class="ch-progress-fill" style="width:${pct}%"></div></div></div>`;
-        }).join("");
-    } catch(e) { document.getElementById("ch-loading").innerHTML = '<div class="empty">Ошибка загрузки</div>'; }
-}
-
-async function addChallenge() {
-    const target = parseFloat(document.getElementById("ch-target").value);
-    const days = parseInt(document.getElementById("ch-days").value) || 30;
-    const msg = document.getElementById("ch-msg");
-    if (!target) { msg.innerHTML = '<div class="form-msg err">Укажите цель</div>'; return; }
-    const body = { type: chType, target_value: target, duration_days: days };
-    if (chType === "no_category") {
-        const catSel = document.getElementById("ch-cat");
-        if (catSel && catSel.value) body.category = catSel.value;
-    }
-    try {
-        await fetch("/api/challenges", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
-        msg.innerHTML = '<div class="form-msg ok">Челлендж создан!</div>';
-        document.getElementById("ch-target").value = "";
-        loaded.challenges = false; loadChallenges();
-        setTimeout(() => msg.innerHTML = "", 2000);
-    } catch(e) { msg.innerHTML = '<div class="form-msg err">Ошибка</div>'; }
-}
 
 
 // ─── Onboarding ──────────────────────────────────────────
@@ -2003,9 +1806,7 @@ function refreshCurrentSection() {
     else if (id === "sec-budgets") { loaded.budgets = false; loadBudgets(); }
     else if (id === "sec-goals") { loaded.goals = false; loadGoals(); }
     else if (id === "sec-subscriptions") { loaded.subs = false; loadSubscriptions(); }
-    else if (id === "sec-wallets") { loaded.wallets = false; loadWallets(); }
     else if (id === "sec-deposits") { loaded.deps = false; loadDeposits(); }
-    else if (id === "sec-challenges") { loaded.challenges = false; loadChallenges(); }
 }
 
 // ─── Swipe between analytics tabs ────────────────────────
@@ -2036,7 +1837,6 @@ const CAT_COLORS_BG = [
 const origLazyLoad = lazyLoad;
 lazyLoad = function(secId) {
     origLazyLoad(secId);
-    if (secId === "sec-wallets" && !loaded.wallets) loadWallets();
     if (secId === "sec-shopping" && !loaded.shopping) loadShopping();
     if (secId === "sec-debts" && !loaded.debts) loadDebts();
 };
@@ -2137,54 +1937,6 @@ async function loadStreaks() {
     } catch(e) {}
 }
 
-// ─── Levels ──────────────────────────────────────────────
-const LEVELS = [
-    { min:0, name:"Новичок", icon:"🌱" },
-    { min:50, name:"Ученик", icon:"📚" },
-    { min:150, name:"Знаток", icon:"🎓" },
-    { min:300, name:"Мастер", icon:"⭐" },
-    { min:500, name:"Эксперт", icon:"🏅" },
-    { min:1000, name:"Легенда", icon:"👑" },
-];
-function getLevel(points) {
-    let level = LEVELS[0];
-    for (const l of LEVELS) { if (points >= l.min) level = l; }
-    const idx = LEVELS.indexOf(level);
-    const next = LEVELS[idx+1];
-    const progress = next ? Math.round((points-level.min)/(next.min-level.min)*100) : 100;
-    return { ...level, progress, nextMin: next ? next.min : level.min, nextName: next ? next.name : "" };
-}
-
-// ─── Challenge stats + badges + levels ───────────────────
-const _origLoadChallenges = loadChallenges;
-loadChallenges = async function() {
-    await _origLoadChallenges();
-    try {
-        const d = await api("/api/challenges");
-        const completed = (d.completed || []).length;
-        const total = completed + (d.active || []).length;
-        const rate = total > 0 ? Math.round(completed/total*100) : 0;
-        const pts = d.total_points || 0;
-        // Stats card
-        const statsCard = document.getElementById("ch-stats-card");
-        document.getElementById("ch-stats-row").innerHTML =
-            `<div class="card" style="flex:1;text-align:center"><div style="font-size:22px;font-weight:700">${completed}</div><div style="font-size:11px;color:var(--tg-theme-hint-color,#999)">Завершено</div></div>` +
-            `<div class="card" style="flex:1;text-align:center"><div style="font-size:22px;font-weight:700">${rate}%</div><div style="font-size:11px;color:var(--tg-theme-hint-color,#999)">Успех</div></div>` +
-            `<div class="card" style="flex:1;text-align:center"><div style="font-size:22px;font-weight:700">${pts}</div><div style="font-size:11px;color:var(--tg-theme-hint-color,#999)">Очков</div></div>`;
-        statsCard.style.display = "block";
-        // Level
-        const lv = getLevel(pts);
-        document.getElementById("ch-level-icon").textContent = lv.icon;
-        document.getElementById("ch-level-name").textContent = lv.name;
-        document.getElementById("ch-level-sub").textContent = lv.nextName ? `${pts}/${lv.nextMin} до «${lv.nextName}»` : "Максимальный уровень!";
-        document.getElementById("ch-level-fill").style.width = lv.progress + "%";
-        document.getElementById("ch-level-card").style.display = "block";
-        // Badges
-        const achs = d.achievements || [];
-        document.getElementById("badges-list").innerHTML = achs.length ?
-            achs.map(a => `<div class="badge-card"><div class="badge-icon">🏆</div><div class="badge-name">${escHtml(a.name)}</div><div class="badge-pts">${a.points} очк.</div></div>`).join("") : "";
-    } catch(e) {}
-};
 
 // ─── Tips calculator ─────────────────────────────────────
 let tipPct = 15;
