@@ -370,6 +370,58 @@ def init_db():
             )
         """)
 
+    # Shopping list
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS shopping_items (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                name TEXT NOT NULL,
+                price DOUBLE PRECISION NOT NULL DEFAULT 0,
+                checked INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS shopping_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                price REAL NOT NULL DEFAULT 0,
+                checked INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+    # Debts
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS debts (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                person TEXT NOT NULL,
+                amount DOUBLE PRECISION NOT NULL,
+                direction TEXT NOT NULL DEFAULT 'owe',
+                note TEXT DEFAULT '',
+                is_paid INTEGER NOT NULL DEFAULT 0,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS debts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                person TEXT NOT NULL,
+                amount REAL NOT NULL,
+                direction TEXT NOT NULL DEFAULT 'owe',
+                note TEXT DEFAULT '',
+                is_paid INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
     # Миграция: tags column в transactions
     try:
         if USE_POSTGRES:
@@ -1361,3 +1413,170 @@ def delete_alert(user_id: int, alert_id: int) -> bool:
     cur.close()
     conn.close()
     return deleted
+
+
+# ─── Streaks ──────────────────────────────────────────────
+
+
+def get_streaks(user_id: int) -> dict:
+    """Подсчитать текущий и максимальный стрик записи расходов."""
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"SELECT DISTINCT DATE(created_at) as d FROM transactions "
+        f"WHERE user_id = {_ph()} AND amount > 0 ORDER BY d",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+
+    if not rows:
+        return {"current_streak": 0, "longest_streak": 0}
+
+    from datetime import date as dt_date, timedelta
+    date_set = set()
+    for r in rows:
+        d = r[0] if isinstance(r, tuple) else r["d"]
+        if isinstance(d, str):
+            date_set.add(dt_date.fromisoformat(d))
+        else:
+            date_set.add(d)
+
+    today = dt_date.today()
+    current = 0
+    check = today
+    while check in date_set:
+        current += 1
+        check -= timedelta(days=1)
+
+    sorted_dates = sorted(date_set)
+    longest = 1
+    run = 1
+    for i in range(1, len(sorted_dates)):
+        if (sorted_dates[i] - sorted_dates[i - 1]).days == 1:
+            run += 1
+            longest = max(longest, run)
+        else:
+            run = 1
+
+    return {"current_streak": current, "longest_streak": longest}
+
+
+# ─── Shopping ─────────────────────────────────────────────
+
+
+def get_shopping_items(user_id: int) -> list[dict]:
+    conn = get_connection()
+    if USE_POSTGRES:
+        import psycopg2.extras
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM shopping_items WHERE user_id = {_ph()} ORDER BY checked ASC, created_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_shopping_item(user_id: int, name: str, price: float = 0) -> int:
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO shopping_items (user_id, name, price) VALUES ({_ph(3)}) RETURNING id",
+            (user_id, name, price),
+        )
+        sid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO shopping_items (user_id, name, price) VALUES ({_ph(3)})",
+            (user_id, name, price),
+        )
+        sid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return sid
+
+
+def toggle_shopping_item(user_id: int, item_id: int):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"UPDATE shopping_items SET checked = CASE WHEN checked = 0 THEN 1 ELSE 0 END "
+        f"WHERE id = {_ph()} AND user_id = {_ph()}",
+        (item_id, user_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def delete_shopping_item(user_id: int, item_id: int):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM shopping_items WHERE id = {_ph()} AND user_id = {_ph()}",
+        (item_id, user_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+# ─── Debts ────────────────────────────────────────────────
+
+
+def get_debts(user_id: int) -> list[dict]:
+    conn = get_connection()
+    if USE_POSTGRES:
+        import psycopg2.extras
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM debts WHERE user_id = {_ph()} ORDER BY is_paid ASC, created_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_debt(user_id: int, person: str, amount: float, direction: str = "owe", note: str = "") -> int:
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO debts (user_id, person, amount, direction, note) VALUES ({_ph(5)}) RETURNING id",
+            (user_id, person, amount, direction, note),
+        )
+        did = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO debts (user_id, person, amount, direction, note) VALUES ({_ph(5)})",
+            (user_id, person, amount, direction, note),
+        )
+        did = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return did
+
+
+def pay_debt(user_id: int, debt_id: int):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"UPDATE debts SET is_paid = 1 WHERE id = {_ph()} AND user_id = {_ph()}",
+        (debt_id, user_id),
+    )
+    conn.commit()
+    cur.close()
+    conn.close()

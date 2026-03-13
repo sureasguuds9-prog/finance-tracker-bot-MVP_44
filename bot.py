@@ -862,18 +862,28 @@ async def cmd_balance(message: Message):
     month_expenses = sum(t["amount"] for t in month_txns if t["amount"] > 0)
     month_balance = month_income - month_expenses
 
+    # Сегодня
+    today = now.strftime("%Y-%m-%d")
+    today_txns = get_transactions_by_period(today, today, user_id)
+    today_spent = sum(t["amount"] for t in today_txns if t["amount"] > 0)
+
     lines = [
         "<b>Баланс:</b>\n",
-        f"<b>За всё время:</b>",
-        f"  Доходы: +{_fmt(income)} руб.",
-        f"  Расходы: -{_fmt(expenses)} руб.",
-        f"  Баланс: <b>{_fmt(balance)} руб.</b>\n",
+        f"Сегодня: <b>-{_fmt(today_spent)} руб.</b>\n",
         f"<b>За текущий месяц:</b>",
         f"  Доходы: +{_fmt(month_income)} руб.",
         f"  Расходы: -{_fmt(month_expenses)} руб.",
-        f"  Баланс: <b>{_fmt(month_balance)} руб.</b>",
+        f"  Баланс: <b>{_fmt(month_balance)} руб.</b>\n",
+        f"<b>За всё время:</b>",
+        f"  Баланс: <b>{_fmt(balance)} руб.</b>",
     ]
-    await message.answer("\n".join(lines), parse_mode="HTML")
+    if WEBAPP_URL:
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📊 Открыть Mini App", web_app=WebAppInfo(url=_webapp_url()))],
+        ])
+        await message.answer("\n".join(lines), parse_mode="HTML", reply_markup=keyboard)
+    else:
+        await message.answer("\n".join(lines), parse_mode="HTML")
 
 
 # ─── AI диагностика (/ai_status) ─────────────────────────────
@@ -1578,6 +1588,22 @@ async def check_notifications():
                             f"⚠️ Бюджет <b>{b['category']}</b> — {b['percent']:.0f}% "
                             f"({round(b['spent'])} / {round(b['monthly_limit'])} руб.)"
                         )
+
+                # Умные уведомления — рост расходов по категориям
+                try:
+                    from analytics import get_month_comparison
+                    cmp = get_month_comparison(uid)
+                    for c in cmp.get("by_category", []):
+                        prev = c.get("previous", 0)
+                        curr = c.get("current", 0)
+                        if prev > 500 and curr > prev * 1.3:
+                            inc_pct = round((curr - prev) / prev * 100)
+                            alerts.append(
+                                f"📈 <b>{c['category']}</b>: +{inc_pct}% vs прошлый месяц "
+                                f"({round(curr)} vs {round(prev)} руб.)"
+                            )
+                except Exception as e:
+                    logging.error(f"Smart notification error: {e}")
 
                 if alerts and uid:
                     try:

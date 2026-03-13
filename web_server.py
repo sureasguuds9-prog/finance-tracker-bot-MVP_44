@@ -253,13 +253,15 @@ async def handle_analytics(request):
 
     # По категориям
     by_cat = {}
+    by_cat_count = {}
     for t in expenses:
         cat = t["category"]
         by_cat[cat] = by_cat.get(cat, 0) + t["amount"]
+        by_cat_count[cat] = by_cat_count.get(cat, 0) + 1
     categories = []
     for cat, total in sorted(by_cat.items(), key=lambda x: -x[1]):
         pct = round(total / total_exp * 100, 1) if total_exp > 0 else 0
-        categories.append({"category": cat, "total": round(total, 0), "percent": pct})
+        categories.append({"category": cat, "total": round(total, 0), "percent": pct, "count": by_cat_count.get(cat, 0)})
 
     # Топ расходов
     top = sorted(expenses, key=lambda t: -t["amount"])[:5]
@@ -1038,12 +1040,16 @@ async def handle_recommendations(request):
 
 
 async def handle_search_transactions(request):
-    """Поиск транзакций: GET /api/transactions/search?q=query."""
+    """Поиск транзакций: GET /api/transactions/search?q=query&category=..."""
     uid = request["user_id"]
     query = request.query.get("q", "").strip()
+    category = request.query.get("category", "").strip()
     if not query or len(query) < 2:
         return _json_response({"error": "query too short"}, 400)
     txns = await asyncio.to_thread(search_transactions, uid, query)
+    # Filter by category if specified
+    if category:
+        txns = [t for t in txns if t.get("category", "") == category]
     return _json_response(txns)
 
 
@@ -1330,9 +1336,13 @@ async def handle_apply_template(request):
     if not tpl:
         return _json_response({"error": "template not found"}, 404)
     from database import add_transaction
+    amount = float(tpl["amount"])
+    # Доход — отрицательная сумма
+    if tpl.get("is_income") and amount > 0:
+        amount = -amount
     tx_id = await asyncio.to_thread(
-        add_transaction, tpl["description"], tpl["amount"], tpl["category"],
-        user_id=uid, is_income=bool(tpl.get("is_income"))
+        add_transaction, tpl["description"], amount, tpl["category"],
+        "", uid
     )
     return _json_response({"ok": True, "tx_id": tx_id})
 
@@ -1410,6 +1420,137 @@ async def handle_daily_limit(request):
     })
 
 
+# ─── Streaks ──────────────────────────────────────────────
+
+
+async def handle_streaks(request):
+    uid = request["user_id"]
+    from database import get_streaks
+    data = await asyncio.to_thread(get_streaks, uid)
+    return _json_response(data)
+
+
+# ─── Salary Forecast ─────────────────────────────────────
+
+
+async def handle_salary_forecast(request):
+    uid = request["user_id"]
+    salary_day = int(request.query.get("salary_day", 25))
+    now = datetime.now()
+    import calendar as cal
+    days_in_month = cal.monthrange(now.year, now.month)[1]
+    if now.day < salary_day:
+        days_until = salary_day - now.day
+    else:
+        next_m = now.month % 12 + 1
+        next_y = now.year + (1 if next_m == 1 else 0)
+        days_until = (cal.monthrange(next_y, next_m)[1] - now.day) + salary_day
+    start = now.replace(day=1).strftime("%Y-%m-%d")
+    end = now.strftime("%Y-%m-%d")
+    txns = await asyncio.to_thread(get_transactions_by_period, start, end, uid)
+    spent = sum(t["amount"] for t in txns if t["amount"] > 0)
+    budgets = await asyncio.to_thread(get_budgets, uid)
+    total_budget = sum(b["monthly_limit"] for b in budgets) if budgets else 0
+    subs = await asyncio.to_thread(get_subscriptions, uid)
+    sub_list = subs.get("subscriptions", subs) if isinstance(subs, dict) else subs
+    upcoming_subs = 0
+    for s in sub_list:
+        try:
+            du = s.get("days_until", 999)
+            if isinstance(du, (int, float)) and du <= days_until:
+                upcoming_subs += s.get("amount", 0)
+        except Exception:
+            pass
+    remaining = max(0, total_budget - spent - upcoming_subs)
+    daily = round(remaining / max(1, days_until))
+    return _json_response({
+        "days_until_salary": days_until,
+        "salary_day": salary_day,
+        "remaining_budget": round(remaining),
+        "upcoming_subscriptions": round(upcoming_subs),
+        "daily_allowance": daily,
+    })
+
+
+# ─── Shopping ─────────────────────────────────────────────
+
+
+async def handle_shopping(request):
+    uid = request["user_id"]
+    from database import get_shopping_items
+    items = await asyncio.to_thread(get_shopping_items, uid)
+    return _json_response({"items": items})
+
+
+async def handle_add_shopping(request):
+    uid = request["user_id"]
+    body = await request.json()
+    name = body.get("name", "").strip()
+    price = float(body.get("price", 0))
+    if not name:
+        return _json_response({"error": "name required"}, 400)
+    from database import add_shopping_item
+    sid = await asyncio.to_thread(add_shopping_item, uid, name, price)
+    return _json_response({"ok": True, "id": sid})
+
+
+async def handle_toggle_shopping(request):
+    uid = request["user_id"]
+    body = await request.json()
+    item_id = body.get("id")
+    if not item_id:
+        return _json_response({"error": "id required"}, 400)
+    from database import toggle_shopping_item
+    await asyncio.to_thread(toggle_shopping_item, uid, int(item_id))
+    return _json_response({"ok": True})
+
+
+async def handle_delete_shopping(request):
+    uid = request["user_id"]
+    body = await request.json()
+    item_id = body.get("id")
+    if not item_id:
+        return _json_response({"error": "id required"}, 400)
+    from database import delete_shopping_item
+    await asyncio.to_thread(delete_shopping_item, uid, int(item_id))
+    return _json_response({"ok": True})
+
+
+# ─── Debts ────────────────────────────────────────────────
+
+
+async def handle_debts(request):
+    uid = request["user_id"]
+    from database import get_debts
+    debts = await asyncio.to_thread(get_debts, uid)
+    return _json_response({"debts": debts})
+
+
+async def handle_add_debt(request):
+    uid = request["user_id"]
+    body = await request.json()
+    person = body.get("person", "").strip()
+    amount = float(body.get("amount", 0))
+    direction = body.get("direction", "owe")
+    note = body.get("note", "").strip()
+    if not person or not amount:
+        return _json_response({"error": "person and amount required"}, 400)
+    from database import add_debt
+    did = await asyncio.to_thread(add_debt, uid, person, amount, direction, note)
+    return _json_response({"ok": True, "id": did})
+
+
+async def handle_pay_debt(request):
+    uid = request["user_id"]
+    body = await request.json()
+    debt_id = body.get("id")
+    if not debt_id:
+        return _json_response({"error": "id required"}, 400)
+    from database import pay_debt
+    await asyncio.to_thread(pay_debt, uid, int(debt_id))
+    return _json_response({"ok": True})
+
+
 # ─── App factory ──────────────────────────────────────────
 
 
@@ -1474,6 +1615,15 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_get("/api/tags", handle_tags)
     app.router.add_post("/api/tags", handle_update_tags)
     app.router.add_get("/api/daily-limit", handle_daily_limit)
+    app.router.add_get("/api/streaks", handle_streaks)
+    app.router.add_get("/api/forecast/salary", handle_salary_forecast)
+    app.router.add_get("/api/shopping", handle_shopping)
+    app.router.add_post("/api/shopping", handle_add_shopping)
+    app.router.add_post("/api/shopping/toggle", handle_toggle_shopping)
+    app.router.add_post("/api/shopping/delete", handle_delete_shopping)
+    app.router.add_get("/api/debts", handle_debts)
+    app.router.add_post("/api/debts", handle_add_debt)
+    app.router.add_post("/api/debts/pay", handle_pay_debt)
 
     return app
 
