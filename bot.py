@@ -113,39 +113,26 @@ async def cmd_start(message: Message):
 @router.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "<b>📊 Mini App (аналитика, подписки, челленджи и др.):</b>\n"
-        "/analytics — открыть Mini App\n\n"
-        "<b>Запись:</b>\n"
-        "Напиши трату текстом или голосовым\n"
+        "<b>Основные команды:</b>\n"
+        "/analytics — открыть Mini App\n"
         "/income 50000 Зарплата — записать доход\n"
-        "/categories — категории\n\n"
-        "<b>Управление:</b>\n"
+        "/balance — баланс (доходы - расходы)\n"
+        "/budget Продукты 15000 — лимит на месяц\n"
+        "/budget — показать все бюджеты\n\n"
+        "<b>Управление записями:</b>\n"
         "/edit &lt;ID&gt; сумма 500 — изменить сумму\n"
         "/edit &lt;ID&gt; категория Еда — изменить категорию\n"
         "/delete &lt;ID&gt; — удалить запись\n\n"
-        "<b>Бюджет:</b>\n"
-        "/budget Продукты 15000 — лимит на месяц\n"
-        "/budget — показать все бюджеты\n"
-        "/budget_del Продукты — удалить лимит\n"
-        "/balance — баланс (доходы - расходы)\n\n"
-        "<b>Цели:</b>\n"
+        "<b>Дополнительно:</b>\n"
         "/goal Отпуск 100000 — создать цель\n"
-        "/goals — мои цели\n"
-        "/goal_add Отпуск 15000 — пополнить\n"
-        "/goal_del Отпуск — удалить\n\n"
-        "<b>Подписки:</b>\n"
-        "/sub Netflix 490 — добавить\n"
-        "/subs — мои подписки\n"
-        "/sub_del Netflix — удалить\n\n"
-        "<b>Ещё:</b>\n"
+        "/sub Netflix 490 — добавить подписку\n"
         "/calendar — календарь расходов\n"
-        "/challenge — создать челлендж\n"
-        "/challenges — мои челленджи\n"
         "/convert 100 USD — конвертер валют\n"
         "/export — скачать CSV\n"
-        "/news — что нового в приложении\n\n"
-        "💡 <i>Расходы, подписки, челленджи и CSV — "
-        "также доступны в Mini App (/analytics)</i>",
+        "/split 3000 3 — разделить счёт\n"
+        "/news — что нового\n\n"
+        "💡 <i>Подписки, цели, челленджи, конвертер, "
+        "кошельки — также в Mini App (/analytics)</i>",
         parse_mode="HTML",
     )
 
@@ -1543,6 +1530,22 @@ async def check_notifications():
             conn = get_connection()
             cur = conn.cursor()
 
+            # Автосписание просроченных подписок
+            from database import process_due_subscriptions
+            try:
+                processed = process_due_subscriptions()
+                for sub in processed:
+                    try:
+                        await bot.send_message(
+                            sub["user_id"],
+                            f"💳 Автосписание: <b>{sub['name']}</b> — {sub['amount']} руб.",
+                            parse_mode="HTML",
+                        )
+                    except Exception:
+                        pass
+            except Exception as e:
+                logging.error(f"Auto-sub error: {e}")
+
             # Все пользователи с подписками
             cur.execute("SELECT DISTINCT user_id FROM subscriptions")
             users = [r[0] for r in cur.fetchall()]
@@ -1613,11 +1616,9 @@ async def main():
         BotCommand(command="income", description="Записать доход"),
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
-        BotCommand(command="news", description="Что нового"),
-        BotCommand(command="split", description="Разделить счёт"),
     ]
     if WEBAPP_URL:
-        commands.insert(2, BotCommand(command="analytics", description="📊 Открыть Mini App"))
+        commands.insert(2, BotCommand(command="analytics", description="Открыть Mini App"))
     await bot.set_my_commands(commands)
 
     dp = Dispatcher()

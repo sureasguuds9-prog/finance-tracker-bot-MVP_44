@@ -274,6 +274,114 @@ def init_db():
             )
         """)
 
+    # Таблица кошельков
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS wallets (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                name TEXT NOT NULL,
+                wallet_type TEXT NOT NULL DEFAULT 'card',
+                balance DOUBLE PRECISION NOT NULL DEFAULT 0,
+                currency TEXT NOT NULL DEFAULT 'RUB',
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS wallets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                wallet_type TEXT NOT NULL DEFAULT 'card',
+                balance REAL NOT NULL DEFAULT 0,
+                currency TEXT NOT NULL DEFAULT 'RUB',
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+    # Таблица переводов
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS transfers (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                from_wallet_id INTEGER NOT NULL,
+                to_wallet_id INTEGER NOT NULL,
+                amount DOUBLE PRECISION NOT NULL,
+                notes TEXT DEFAULT '',
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS transfers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                from_wallet_id INTEGER NOT NULL,
+                to_wallet_id INTEGER NOT NULL,
+                amount REAL NOT NULL,
+                notes TEXT DEFAULT '',
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+    # Таблица шаблонов
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS templates (
+                id SERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL,
+                description TEXT NOT NULL,
+                amount DOUBLE PRECISION NOT NULL,
+                category TEXT NOT NULL,
+                is_income BOOLEAN NOT NULL DEFAULT FALSE,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                description TEXT NOT NULL,
+                amount REAL NOT NULL,
+                category TEXT NOT NULL,
+                is_income INTEGER NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+    # Таблица PIN-кодов
+    if USE_POSTGRES:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS pins (
+                user_id BIGINT PRIMARY KEY,
+                pin_hash TEXT NOT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            )
+        """)
+    else:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS pins (
+                user_id INTEGER PRIMARY KEY,
+                pin_hash TEXT NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+    # Миграция: tags column в transactions
+    try:
+        if USE_POSTGRES:
+            cur.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS tags TEXT DEFAULT ''")
+        else:
+            cur.execute("PRAGMA table_info(transactions)")
+            cols = [row[1] if isinstance(row, tuple) else row["name"] for row in cur.fetchall()]
+            if "tags" not in cols:
+                cur.execute("ALTER TABLE transactions ADD COLUMN tags TEXT DEFAULT ''")
+    except Exception:
+        pass
+
     conn.commit()
     cur.close()
     conn.close()
@@ -902,6 +1010,297 @@ def delete_deposit(user_id: int, deposit_id: int) -> bool:
     cur.close()
     conn.close()
     return deleted
+
+
+# ─── Кошельки ──────────────────────────────────────────────────
+
+
+def get_wallets(user_id: int) -> list[dict]:
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM wallets WHERE user_id = {_ph()} ORDER BY created_at",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_wallet(user_id: int, name: str, wallet_type: str = "card",
+               balance: float = 0, currency: str = "RUB") -> int:
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO wallets (user_id, name, wallet_type, balance, currency) "
+            f"VALUES ({_ph(5)}) RETURNING id",
+            (user_id, name, wallet_type, balance, currency),
+        )
+        wid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO wallets (user_id, name, wallet_type, balance, currency) "
+            f"VALUES ({_ph(5)})",
+            (user_id, name, wallet_type, balance, currency),
+        )
+        wid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return wid
+
+
+def delete_wallet(user_id: int, wallet_id: int) -> bool:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM wallets WHERE id = {_ph()} AND user_id = {_ph()}",
+        (wallet_id, user_id),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
+
+
+def create_transfer(user_id: int, from_wallet_id: int, to_wallet_id: int,
+                    amount: float, notes: str = "") -> int:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"UPDATE wallets SET balance = balance - {_ph()} WHERE id = {_ph()} AND user_id = {_ph()}",
+        (amount, from_wallet_id, user_id),
+    )
+    cur.execute(
+        f"UPDATE wallets SET balance = balance + {_ph()} WHERE id = {_ph()} AND user_id = {_ph()}",
+        (amount, to_wallet_id, user_id),
+    )
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO transfers (user_id, from_wallet_id, to_wallet_id, amount, notes) "
+            f"VALUES ({_ph(5)}) RETURNING id",
+            (user_id, from_wallet_id, to_wallet_id, amount, notes),
+        )
+        tid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO transfers (user_id, from_wallet_id, to_wallet_id, amount, notes) "
+            f"VALUES ({_ph(5)})",
+            (user_id, from_wallet_id, to_wallet_id, amount, notes),
+        )
+        tid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return tid
+
+
+def get_transfers(user_id: int, limit: int = 50) -> list[dict]:
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT t.*, wf.name as from_name, wt.name as to_name "
+        f"FROM transfers t "
+        f"LEFT JOIN wallets wf ON t.from_wallet_id = wf.id "
+        f"LEFT JOIN wallets wt ON t.to_wallet_id = wt.id "
+        f"WHERE t.user_id = {_ph()} ORDER BY t.created_at DESC LIMIT {_ph()}",
+        (user_id, limit),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+# ─── Шаблоны ───────────────────────────────────────────────────
+
+
+def get_templates(user_id: int) -> list[dict]:
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    cur.execute(
+        f"SELECT * FROM templates WHERE user_id = {_ph()} ORDER BY created_at DESC",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_template(user_id: int, description: str, amount: float,
+                 category: str, is_income: bool = False) -> int:
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO templates (user_id, description, amount, category, is_income) "
+            f"VALUES ({_ph(5)}) RETURNING id",
+            (user_id, description, amount, category, is_income),
+        )
+        tid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            f"INSERT INTO templates (user_id, description, amount, category, is_income) "
+            f"VALUES ({_ph(5)})",
+            (user_id, description, amount, category, int(is_income)),
+        )
+        tid = cur.lastrowid
+    conn.commit()
+    cur.close()
+    conn.close()
+    return tid
+
+
+def delete_template(user_id: int, template_id: int) -> bool:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"DELETE FROM templates WHERE id = {_ph()} AND user_id = {_ph()}",
+        (template_id, user_id),
+    )
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
+
+
+# ─── PIN-код ───────────────────────────────────────────────────
+
+
+def set_pin(user_id: int, pin_hash: str):
+    conn = get_connection()
+    cur = conn.cursor()
+    if USE_POSTGRES:
+        cur.execute(
+            f"INSERT INTO pins (user_id, pin_hash) VALUES ({_ph(2)}) "
+            f"ON CONFLICT (user_id) DO UPDATE SET pin_hash = EXCLUDED.pin_hash",
+            (user_id, pin_hash),
+        )
+    else:
+        cur.execute(
+            f"INSERT OR REPLACE INTO pins (user_id, pin_hash) VALUES ({_ph(2)})",
+            (user_id, pin_hash),
+        )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+def get_pin(user_id: int) -> str | None:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"SELECT pin_hash FROM pins WHERE user_id = {_ph()}",
+        (user_id,),
+    )
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+    if row:
+        return row[0] if isinstance(row, tuple) else row["pin_hash"]
+    return None
+
+
+def delete_pin(user_id: int) -> bool:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(f"DELETE FROM pins WHERE user_id = {_ph()}", (user_id,))
+    deleted = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return deleted
+
+
+# ─── Теги ──────────────────────────────────────────────────────
+
+
+def get_all_tags(user_id: int) -> list[str]:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"SELECT DISTINCT tags FROM transactions WHERE user_id = {_ph()} AND tags != '' AND tags IS NOT NULL",
+        (user_id,),
+    )
+    rows = cur.fetchall()
+    cur.close()
+    conn.close()
+    all_tags = set()
+    for r in rows:
+        val = r[0] if isinstance(r, tuple) else r["tags"]
+        for tag in val.split(","):
+            tag = tag.strip()
+            if tag:
+                all_tags.add(tag)
+    return sorted(all_tags)
+
+
+def update_transaction_tags(user_id: int, tx_id: int, tags: str) -> bool:
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        f"UPDATE transactions SET tags = {_ph()} WHERE id = {_ph()} AND user_id = {_ph()}",
+        (tags, tx_id, user_id),
+    )
+    ok = cur.rowcount > 0
+    conn.commit()
+    cur.close()
+    conn.close()
+    return ok
+
+
+# ─── Автосписание подписок ─────────────────────────────────────
+
+
+def process_due_subscriptions() -> list[dict]:
+    """Найти просроченные подписки, создать транзакции, обновить дату."""
+    from datetime import timedelta
+    conn = get_connection()
+    if USE_POSTGRES:
+        cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    else:
+        cur = conn.cursor()
+    today = datetime.now().strftime("%Y-%m-%d")
+    cur.execute(
+        f"SELECT * FROM subscriptions WHERE next_payment <= {_ph()}", (today,),
+    )
+    due = [dict(r) for r in cur.fetchall()]
+    processed = []
+    for sub in due:
+        uid = sub["user_id"]
+        desc = f"Подписка: {sub['name']}"
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cur.execute(
+            f"INSERT INTO transactions (user_id, created_at, raw_description, amount, category, notes, tags) "
+            f"VALUES ({_ph(7)})",
+            (uid, now_str, desc, sub["amount"], "Подписки", f"Авто: {sub['name']}", ""),
+        )
+        freq = sub["frequency"]
+        days = {"monthly": 30, "yearly": 365, "weekly": 7}.get(freq, 30)
+        next_dt = datetime.strptime(str(sub["next_payment"])[:10], "%Y-%m-%d") + timedelta(days=days)
+        cur.execute(
+            f"UPDATE subscriptions SET next_payment = {_ph()} WHERE id = {_ph()}",
+            (next_dt.strftime("%Y-%m-%d"), sub["id"]),
+        )
+        processed.append(sub)
+    conn.commit()
+    cur.close()
+    conn.close()
+    return processed
 
 
 # ─── Алерты ────────────────────────────────────────────────────

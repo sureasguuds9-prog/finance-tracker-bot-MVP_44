@@ -43,6 +43,20 @@ from database import (
     get_alerts,
     add_alert,
     delete_alert,
+    get_wallets,
+    add_wallet,
+    delete_wallet,
+    create_transfer,
+    get_transfers,
+    get_templates,
+    add_template,
+    delete_template,
+    get_pin,
+    set_pin,
+    delete_pin,
+    get_all_tags,
+    update_transaction_tags,
+    process_due_subscriptions,
 )
 from analytics import (
     get_summary_this_month,
@@ -1204,6 +1218,198 @@ async def handle_delete_alert(request):
     return _json_response({"ok": True})
 
 
+# ─── Wallets ──────────────────────────────────────────────
+
+
+async def handle_wallets(request):
+    uid = request["user_id"]
+    wallets = await asyncio.to_thread(get_wallets, uid)
+    return _json_response([{**w, "created_at": str(w.get("created_at", ""))} for w in wallets])
+
+
+async def handle_add_wallet(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    name = body.get("name", "").strip()
+    if not name:
+        return _json_response({"error": "name required"}, 400)
+    wtype = body.get("wallet_type", "card")
+    balance = float(body.get("balance", 0))
+    currency = body.get("currency", "RUB")
+    wid = await asyncio.to_thread(add_wallet, uid, name, wtype, balance, currency)
+    return _json_response({"ok": True, "id": wid})
+
+
+async def handle_delete_wallet(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    wid = body.get("id")
+    if not wid:
+        return _json_response({"error": "id required"}, 400)
+    ok = await asyncio.to_thread(delete_wallet, uid, int(wid))
+    return _json_response({"ok": ok})
+
+
+async def handle_transfers(request):
+    uid = request["user_id"]
+    transfers = await asyncio.to_thread(get_transfers, uid)
+    return _json_response([{**t, "created_at": str(t.get("created_at", ""))} for t in transfers])
+
+
+async def handle_create_transfer(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    from_id = body.get("from_wallet_id")
+    to_id = body.get("to_wallet_id")
+    amount = body.get("amount")
+    if not all([from_id, to_id, amount]):
+        return _json_response({"error": "from_wallet_id, to_wallet_id, amount required"}, 400)
+    notes = body.get("notes", "")
+    tid = await asyncio.to_thread(create_transfer, uid, int(from_id), int(to_id), float(amount), notes)
+    return _json_response({"ok": True, "id": tid})
+
+
+# ─── Templates ────────────────────────────────────────────
+
+
+async def handle_templates(request):
+    uid = request["user_id"]
+    templates = await asyncio.to_thread(get_templates, uid)
+    return _json_response([{**t, "created_at": str(t.get("created_at", ""))} for t in templates])
+
+
+async def handle_add_template(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    desc = body.get("description", "").strip()
+    amount = body.get("amount")
+    category = body.get("category", "")
+    if not desc or not amount:
+        return _json_response({"error": "description, amount required"}, 400)
+    is_income = body.get("is_income", False)
+    tid = await asyncio.to_thread(add_template, uid, desc, float(amount), category, bool(is_income))
+    return _json_response({"ok": True, "id": tid})
+
+
+async def handle_delete_template(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    tid = body.get("id")
+    if not tid:
+        return _json_response({"error": "id required"}, 400)
+    ok = await asyncio.to_thread(delete_template, uid, int(tid))
+    return _json_response({"ok": ok})
+
+
+async def handle_apply_template(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    tid = body.get("id")
+    if not tid:
+        return _json_response({"error": "id required"}, 400)
+    templates = await asyncio.to_thread(get_templates, uid)
+    tpl = next((t for t in templates if t["id"] == int(tid)), None)
+    if not tpl:
+        return _json_response({"error": "template not found"}, 404)
+    from database import add_transaction
+    tx_id = await asyncio.to_thread(
+        add_transaction, tpl["description"], tpl["amount"], tpl["category"],
+        user_id=uid, is_income=bool(tpl.get("is_income"))
+    )
+    return _json_response({"ok": True, "tx_id": tx_id})
+
+
+# ─── PIN ──────────────────────────────────────────────────
+
+
+async def handle_get_pin(request):
+    uid = request["user_id"]
+    pin = await asyncio.to_thread(get_pin, uid)
+    return _json_response({"has_pin": pin is not None, "pin_hash": pin or ""})
+
+
+async def handle_set_pin(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    pin_hash = body.get("pin_hash", "")
+    if body.get("action") == "delete":
+        await asyncio.to_thread(delete_pin, uid)
+        return _json_response({"ok": True, "deleted": True})
+    if not pin_hash:
+        return _json_response({"error": "pin_hash required"}, 400)
+    await asyncio.to_thread(set_pin, uid, pin_hash)
+    return _json_response({"ok": True})
+
+
+# ─── Tags ─────────────────────────────────────────────────
+
+
+async def handle_tags(request):
+    uid = request["user_id"]
+    tags = await asyncio.to_thread(get_all_tags, uid)
+    return _json_response({"tags": tags})
+
+
+async def handle_update_tags(request):
+    uid = request["user_id"]
+    try:
+        body = await request.json()
+    except Exception:
+        return _json_response({"error": "invalid JSON"}, 400)
+    tx_id = body.get("tx_id")
+    tags = body.get("tags", "")
+    if not tx_id:
+        return _json_response({"error": "tx_id required"}, 400)
+    ok = await asyncio.to_thread(update_transaction_tags, uid, int(tx_id), tags)
+    return _json_response({"ok": ok})
+
+
+# ─── Daily Limit ──────────────────────────────────────────
+
+
+async def handle_daily_limit(request):
+    uid = request["user_id"]
+    from database import get_budgets, get_transactions_by_period
+    budgets = await asyncio.to_thread(get_budgets, uid)
+    total_budget = sum(b["monthly_limit"] for b in budgets) if budgets else 0
+    txns = await asyncio.to_thread(get_transactions_by_period, uid, "month")
+    spent = sum(t["amount"] for t in txns if t["amount"] > 0)
+    now = datetime.now()
+    import calendar
+    days_in_month = calendar.monthrange(now.year, now.month)[1]
+    days_left = max(1, days_in_month - now.day + 1)
+    remaining = max(0, total_budget - spent)
+    daily = round(remaining / days_left)
+    return _json_response({
+        "total_budget": round(total_budget),
+        "spent": round(spent),
+        "remaining": round(remaining),
+        "daily_limit": daily,
+        "days_left": days_left,
+    })
+
+
 # ─── App factory ──────────────────────────────────────────
 
 
@@ -1254,6 +1460,20 @@ def create_app(bot_token: str) -> web.Application:
     app.router.add_get("/api/alerts", handle_alerts)
     app.router.add_post("/api/alerts", handle_add_alert)
     app.router.add_post("/api/alerts/delete", handle_delete_alert)
+    app.router.add_get("/api/wallets", handle_wallets)
+    app.router.add_post("/api/wallets", handle_add_wallet)
+    app.router.add_post("/api/wallets/delete", handle_delete_wallet)
+    app.router.add_get("/api/transfers", handle_transfers)
+    app.router.add_post("/api/transfers", handle_create_transfer)
+    app.router.add_get("/api/templates", handle_templates)
+    app.router.add_post("/api/templates", handle_add_template)
+    app.router.add_post("/api/templates/delete", handle_delete_template)
+    app.router.add_post("/api/templates/apply", handle_apply_template)
+    app.router.add_get("/api/pin", handle_get_pin)
+    app.router.add_post("/api/pin", handle_set_pin)
+    app.router.add_get("/api/tags", handle_tags)
+    app.router.add_post("/api/tags", handle_update_tags)
+    app.router.add_get("/api/daily-limit", handle_daily_limit)
 
     return app
 

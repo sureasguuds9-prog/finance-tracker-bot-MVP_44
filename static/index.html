@@ -227,6 +227,78 @@
         .filter-chip.active { background: var(--tg-theme-button-color, #2481cc); color: #fff; border-color: transparent; }
         /* Tips */
         .tip-item { padding: 10px 14px; margin-bottom: 8px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); font-size: 14px; line-height: 1.4; }
+
+        /* Skeleton loading */
+        .skeleton { background: linear-gradient(90deg, var(--tg-theme-secondary-bg-color, #f0f0f0) 25%, rgba(128,128,128,0.12) 50%, var(--tg-theme-secondary-bg-color, #f0f0f0) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 8px; }
+        @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+        .skel-line { height: 16px; margin-bottom: 10px; border-radius: 6px; }
+        .skel-block { height: 80px; margin-bottom: 12px; border-radius: 12px; }
+        .skel-circle { width: 200px; height: 200px; border-radius: 50%; margin: 20px auto; }
+
+        /* Pull-to-refresh */
+        .ptr-indicator { text-align: center; padding: 12px; color: var(--tg-theme-hint-color, #999); font-size: 13px; display: none; }
+        .ptr-indicator.visible { display: block; }
+
+        /* Onboarding overlay */
+        .onboarding-overlay { position: fixed; inset: 0; z-index: 500; background: var(--tg-theme-bg-color, #fff); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 24px; }
+        .onboarding-slide { text-align: center; max-width: 320px; }
+        .onboarding-icon { font-size: 64px; margin-bottom: 20px; }
+        .onboarding-title { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
+        .onboarding-text { font-size: 15px; color: var(--tg-theme-hint-color, #666); line-height: 1.5; margin-bottom: 32px; }
+        .onboarding-dots { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+        .onboarding-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tg-theme-hint-color, #ccc); }
+        .onboarding-dot.active { background: var(--tg-theme-button-color, #2481cc); width: 24px; border-radius: 4px; }
+        .onboarding-btn { padding: 14px 48px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); }
+        .onboarding-skip { margin-top: 16px; background: none; border: none; color: var(--tg-theme-hint-color, #999); font-size: 14px; cursor: pointer; }
+
+        /* PIN overlay */
+        .pin-overlay { position: fixed; inset: 0; z-index: 400; background: var(--tg-theme-bg-color, #fff); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .pin-title { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+        .pin-subtitle { font-size: 14px; color: var(--tg-theme-hint-color, #999); margin-bottom: 32px; }
+        .pin-dots { display: flex; gap: 16px; margin-bottom: 32px; }
+        .pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--tg-theme-button-color, #2481cc); background: transparent; transition: background 0.2s; }
+        .pin-dot.filled { background: var(--tg-theme-button-color, #2481cc); }
+        .pin-keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 12px; }
+        .pin-key { width: 72px; height: 72px; border-radius: 50%; border: 1px solid var(--tg-theme-hint-color, #ddd); background: var(--tg-theme-secondary-bg-color, #f5f5f5); font-size: 24px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+        .pin-key:active { background: var(--tg-theme-button-color, #2481cc); color: #fff; }
+        .pin-key.empty { visibility: hidden; }
+        .pin-error { color: #ff3b30; font-size: 13px; margin-top: 12px; min-height: 20px; }
+
+        /* Daily limit card */
+        .daily-limit-card { background: linear-gradient(135deg, #2481cc, #1a6fb5); color: #fff; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+        .daily-limit-label { font-size: 13px; opacity: 0.8; margin-bottom: 4px; }
+        .daily-limit-value { font-size: 32px; font-weight: 800; }
+        .daily-limit-sub { font-size: 12px; opacity: 0.7; margin-top: 6px; }
+        .daily-limit-bar { height: 6px; background: rgba(255,255,255,0.25); border-radius: 3px; margin-top: 10px; }
+        .daily-limit-fill { height: 100%; border-radius: 3px; background: #fff; transition: width 0.5s; }
+
+        /* Pretty category cards (yearly report) */
+        .cat-card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .cat-card { border-radius: 12px; padding: 14px; position: relative; overflow: hidden; }
+        .cat-card-name { font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #fff; }
+        .cat-card-amount { font-size: 18px; font-weight: 800; color: #fff; }
+        .cat-card-pct { font-size: 11px; color: rgba(255,255,255,0.8); margin-top: 2px; }
+        .cat-card-bar { height: 4px; background: rgba(255,255,255,0.3); border-radius: 2px; margin-top: 8px; }
+        .cat-card-fill { height: 100%; border-radius: 2px; background: #fff; }
+
+        /* Wallets */
+        .wallet-card { background: linear-gradient(135deg, #1a1a2e, #16213e); border-radius: 14px; padding: 18px; margin-bottom: 10px; color: #fff; position: relative; }
+        .wallet-name { font-size: 14px; opacity: 0.8; }
+        .wallet-balance { font-size: 26px; font-weight: 800; margin-top: 6px; }
+        .wallet-type { font-size: 11px; opacity: 0.6; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+        .wallet-del { position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,0.15); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 14px; }
+        .transfer-card { background: var(--tg-theme-secondary-bg-color, #f5f5f5); border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 13px; }
+
+        /* Templates */
+        .tpl-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--tg-theme-secondary-bg-color, #f5f5f5); border-radius: 10px; margin-bottom: 8px; }
+        .tpl-apply { padding: 6px 14px; border: none; border-radius: 8px; background: #34c759; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+        /* Challenge type buttons */
+        .ch-type-btn { flex: 1; padding: 8px 6px; border: 1px solid var(--tg-theme-hint-color, #ccc); border-radius: 10px; background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .ch-type-btn.active { background: #FF6384; color: #fff; border-color: #FF6384; }
+        .ch-card { padding: 14px; border-radius: 12px; margin-bottom: 10px; background: linear-gradient(135deg, #FF6384 0%, #FF4567 100%); color: #fff; }
+        .ch-card.done { background: linear-gradient(135deg, #34c759 0%, #26A69A 100%); }
+        .ch-progress { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.3); margin-top: 8px; overflow: hidden; }
+        .ch-progress-fill { height: 100%; border-radius: 3px; background: #fff; transition: width 0.3s; }
         /* Analytics sub-tabs */
         .an-tabs { display: flex; gap: 4px; margin-bottom: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
         .an-tab { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: all 0.2s; }
@@ -314,6 +386,29 @@
 </head>
 <body>
 
+<!-- Onboarding overlay -->
+<div class="onboarding-overlay" id="onboarding" style="display:none">
+    <div class="onboarding-slide" id="onb-slide">
+        <div class="onboarding-icon" id="onb-icon"></div>
+        <div class="onboarding-title" id="onb-title"></div>
+        <div class="onboarding-text" id="onb-text"></div>
+    </div>
+    <div class="onboarding-dots" id="onb-dots"></div>
+    <button class="onboarding-btn" id="onb-btn" onclick="nextOnboarding()">Далее</button>
+    <button class="onboarding-skip" onclick="closeOnboarding()">Пропустить</button>
+</div>
+
+<!-- PIN overlay -->
+<div class="pin-overlay" id="pinOverlay" style="display:none">
+    <div class="pin-title" id="pin-title">Введите PIN</div>
+    <div class="pin-subtitle" id="pin-subtitle">4-значный код доступа</div>
+    <div class="pin-dots" id="pin-dots">
+        <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    </div>
+    <div class="pin-keypad" id="pin-keypad"></div>
+    <div class="pin-error" id="pin-error"></div>
+</div>
+
 <!-- Floating nav button -->
 <button class="nav-fab" id="navFab" onclick="toggleNav()">☰</button>
 
@@ -328,8 +423,10 @@
     <div class="nav-menu-item" data-section="sec-goals" onclick="goTo(this)"><span class="nav-menu-label">Цели</span></div>
     <div class="nav-menu-item" data-section="sec-subscriptions" onclick="goTo(this)"><span class="nav-menu-label">Подписки</span></div>
     <div class="nav-menu-item" data-section="sec-converter" onclick="goTo(this)"><span class="nav-menu-label">Валюты</span></div>
+    <div class="nav-menu-item" data-section="sec-wallets" onclick="goTo(this)"><span class="nav-menu-label">Кошельки</span></div>
     <div class="nav-menu-item" data-section="sec-deposits" onclick="goTo(this)"><span class="nav-menu-label">Вклады</span></div>
     <div class="nav-menu-item" data-section="sec-alerts" onclick="goTo(this)"><span class="nav-menu-label">Алерты</span></div>
+    <div class="nav-menu-item" data-section="sec-challenges" onclick="goTo(this)"><span class="nav-menu-label">Челленджи</span></div>
 </div>
 
 <div class="header">
@@ -344,6 +441,14 @@
         <div class="period-btn" data-period="day">День</div>
         <div class="period-btn" data-period="week">Неделя</div>
         <div class="period-btn active" data-period="month">Месяц</div>
+    </div>
+    <div id="daily-limit-wrap" style="display:none">
+        <div class="daily-limit-card">
+            <div class="daily-limit-label">Можно потратить сегодня</div>
+            <div class="daily-limit-value" id="daily-val">—</div>
+            <div class="daily-limit-sub" id="daily-sub"></div>
+            <div class="daily-limit-bar"><div class="daily-limit-fill" id="daily-fill" style="width:0"></div></div>
+        </div>
     </div>
     <div class="loading" id="an-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="an-content" style="display:none">
@@ -426,6 +531,7 @@
                 <div class="card">
                     <div class="card-title">По категориям за год</div>
                     <canvas id="report-cat-chart" height="200"></canvas>
+                    <div class="cat-card-grid" id="report-cat-cards" style="margin-top:14px"></div>
                 </div>
                 <div class="card" id="report-records-card">
                     <div class="card-title">Рекорды</div>
@@ -465,6 +571,15 @@
         </div>
         <button class="form-btn" id="inc-btn" onclick="addIncome()" style="background:#34c759">Записать доход</button>
         <div id="inc-msg"></div>
+    </div>
+    <div class="card add-form" style="border-left:3px solid #9966FF">
+        <div class="card-title">Шаблоны</div>
+        <div id="tpl-list" style="margin-bottom:8px"></div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="tpl-desc" placeholder="Описание шаблона">
+            <input type="number" class="form-input" id="tpl-amount" placeholder="Сумма" min="1" step="1" style="max-width:100px">
+        </div>
+        <button class="form-btn" onclick="addTpl()" style="background:#9966FF">Добавить шаблон</button>
     </div>
     <div class="search-bar">
         <input type="text" class="form-input" id="tx-search" placeholder="🔍 Поиск по операциям..." oninput="debounceSearch()">
@@ -551,6 +666,45 @@
     <div id="conv-content"></div>
 </div>
 
+<!-- ═══ Wallets ═══ -->
+<div id="sec-wallets" class="section">
+    <div class="section-header"><span class="section-header-title">Кошельки</span></div>
+    <div id="wallets-list"></div>
+    <div class="card add-form">
+        <div class="card-title">Добавить кошелёк</div>
+        <div class="form-row">
+            <input type="text" class="form-input" id="wal-name" placeholder="Название (Сбер, Наличные...)">
+        </div>
+        <div class="form-row">
+            <select class="form-select" id="wal-type">
+                <option value="card">Карта</option>
+                <option value="cash">Наличные</option>
+                <option value="deposit">Вклад</option>
+            </select>
+            <input type="number" class="form-input" id="wal-balance" placeholder="Баланс" min="0">
+        </div>
+        <button class="form-btn" onclick="addWallet()">Добавить кошелёк</button>
+        <div id="wal-msg"></div>
+    </div>
+    <div class="card add-form" id="transfer-form">
+        <div class="card-title">Перевод между кошельками</div>
+        <div class="form-row">
+            <select class="form-select" id="tf-from" style="flex:1"></select>
+            <span style="padding:10px;font-size:18px">→</span>
+            <select class="form-select" id="tf-to" style="flex:1"></select>
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="tf-amount" placeholder="Сумма перевода" min="1">
+        </div>
+        <button class="form-btn" onclick="doTransfer()">Перевести</button>
+        <div id="tf-msg"></div>
+    </div>
+    <div class="card" id="transfers-card" style="display:none">
+        <div class="card-title">История переводов</div>
+        <div id="transfers-list"></div>
+    </div>
+</div>
+
 <!-- ═══ Deposits ═══ -->
 <div id="sec-deposits" class="section">
     <div class="section-header"><span class="section-header-title">Портфель вкладов</span></div>
@@ -605,6 +759,29 @@
     </div>
     <div class="loading" id="alerts-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="alerts-list"></div>
+</div>
+
+<div id="sec-challenges" class="section">
+    <div class="section-header"><span class="section-header-title">Челленджи</span></div>
+    <div class="card add-form">
+        <div class="card-title">Новый челлендж</div>
+        <div class="form-row" style="gap:6px">
+            <button class="ch-type-btn active" data-type="no_spend" onclick="selectChType(this)">Без трат</button>
+            <button class="ch-type-btn" data-type="save_amount" onclick="selectChType(this)">Накопить</button>
+            <button class="ch-type-btn" data-type="no_category" onclick="selectChType(this)">Без категории</button>
+        </div>
+        <div class="form-row" id="ch-cat-row" style="display:none">
+            <select class="form-select" id="ch-cat"></select>
+        </div>
+        <div class="form-row">
+            <input type="number" class="form-input" id="ch-target" placeholder="Цель (руб. или дней)" min="1">
+            <input type="number" class="form-input" id="ch-days" placeholder="Дней" min="1" value="30" style="max-width:80px">
+        </div>
+        <button class="form-btn" onclick="addChallenge()" style="background:#FF6384">Создать челлендж</button>
+        <div id="ch-msg"></div>
+    </div>
+    <div class="loading" id="ch-loading"><div class="spinner"></div>Загрузка...</div>
+    <div id="ch-list"></div>
 </div>
 
 <!-- Edit Transaction Modal -->
@@ -707,13 +884,14 @@ function goTo(el) {
 // ─── Lazy loading on demand ──────────────────────────────
 const loaded = {};
 function lazyLoad(secId) {
-    if (secId === "sec-transactions" && !loaded.tx) loadTransactions();
+    if (secId === "sec-transactions" && !loaded.tx) { loadTransactions(); loadTemplates(); }
     if (secId === "sec-budgets" && !loaded.budgets) loadBudgets();
     if (secId === "sec-goals" && !loaded.goals) loadGoals();
     if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
     if (secId === "sec-converter" && !loaded.conv) loadConverter();
     if (secId === "sec-deposits" && !loaded.deps) loadDeposits();
     if (secId === "sec-alerts" && !loaded.alerts) loadAlerts();
+    if (secId === "sec-challenges" && !loaded.challenges) { loadChallenges(); fillCatSelect("ch-cat", expenseCategories); }
 }
 
 // ─── Analytics sub-tabs ──────────────────────────────────
@@ -750,7 +928,7 @@ document.querySelectorAll(".period-btn").forEach(btn => {
 
 async function loadAnalytics(period) {
     period = period || "month";
-    document.getElementById("an-loading").style.display = "block";
+    showSkeleton("an-loading", 3);
     document.getElementById("an-content").style.display = "none";
     try {
         const d = await api("/api/analytics?period=" + period);
@@ -906,7 +1084,15 @@ function renderTxList() {
     document.getElementById("tx-pagination").innerHTML = pg;
 }
 
+function showSkeleton(elId, count = 3) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.innerHTML = Array(count).fill('<div class="skeleton skel-block"></div>').join("");
+    el.style.display = "block";
+}
+
 async function loadTransactions() {
+    showSkeleton("tx-loading", 4);
     try {
         allTxns = await api("/api/transactions"); loaded.tx = true;
         document.getElementById("tx-loading").style.display = "none";
@@ -1358,7 +1544,7 @@ async function loadYearlyReport() {
         for (let y = curYear; y >= curYear - 3; y--) sel.add(new Option(y, y));
     }
     const year = sel.value;
-    document.getElementById("report-loading").style.display = "block";
+    showSkeleton("report-loading", 3);
     document.getElementById("report-content").style.display = "none";
     try {
         const d = await api("/api/report/year?year=" + year);
@@ -1395,6 +1581,17 @@ async function loadYearlyReport() {
             data: { labels: cats.map(c => c.category), datasets: [{ data: cats.map(c => c.total), backgroundColor: COLORS }] },
             options: { responsive: true, plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } } }
         });
+
+        // Pretty category cards
+        const catCardsWrap = document.getElementById("report-cat-cards");
+        if (catCardsWrap && cats.length) {
+            const totalExp = cats.reduce((s, c) => s + c.total, 0);
+            catCardsWrap.innerHTML = cats.map((c, i) => {
+                const pct = totalExp ? Math.round(c.total / totalExp * 100) : 0;
+                const bg = CAT_COLORS_BG[i % CAT_COLORS_BG.length];
+                return `<div class="cat-card" style="background:${bg}"><div class="cat-card-name">${escHtml(c.category)}</div><div class="cat-card-amount">${fmt(c.total)} ₽</div><div class="cat-card-bar"><div class="cat-card-fill" style="width:${pct}%"></div></div><div class="cat-card-pct">${pct}%</div></div>`;
+            }).join("");
+        }
 
         // Records
         const rec = d.records || {};
@@ -1481,9 +1678,355 @@ async function deleteAlert(id) {
     } catch(e) { alert("Ошибка удаления"); }
 }
 
-// Start — load categories + analytics
+// ─── Daily Limit ─────────────────────────────────────────
+async function loadDailyLimit() {
+    try {
+        const d = await api("/api/daily-limit");
+        if (d.total_budget > 0) {
+            document.getElementById("daily-val").textContent = fmt(d.daily_limit) + " руб.";
+            document.getElementById("daily-sub").textContent =
+                "Осталось " + fmt(d.remaining) + " из " + fmt(d.total_budget) + " руб. · " + d.days_left + " дн.";
+            const pct = Math.min(100, Math.round((d.spent / Math.max(d.total_budget, 1)) * 100));
+            document.getElementById("daily-fill").style.width = (100 - pct) + "%";
+            document.getElementById("daily-limit-wrap").style.display = "block";
+        }
+    } catch (e) { console.error("Daily limit error:", e); }
+}
+
+// ─── Wallets ─────────────────────────────────────────────
+let allWallets = [];
+async function loadWallets() {
+    try {
+        allWallets = await api("/api/wallets"); loaded.wallets = true;
+        if (!allWallets.length) {
+            document.getElementById("wallets-list").innerHTML = '<div class="card empty">Добавьте первый кошелёк</div>';
+        } else {
+            const typeIcons = { card: "💳", cash: "💵", deposit: "🏦" };
+            document.getElementById("wallets-list").innerHTML = allWallets.map(w =>
+                `<div class="wallet-card"><button class="wallet-del" onclick="deleteWal(${w.id})">✕</button><div class="wallet-name">${escHtml(w.name)}</div><div class="wallet-balance">${fmt(w.balance)} ${escHtml(w.currency)}</div><div class="wallet-type">${typeIcons[w.wallet_type]||""} ${escHtml(w.wallet_type)}</div></div>`
+            ).join("");
+        }
+        // Fill transfer selects
+        const opts = allWallets.map(w => `<option value="${w.id}">${escHtml(w.name)}</option>`).join("");
+        document.getElementById("tf-from").innerHTML = opts;
+        document.getElementById("tf-to").innerHTML = opts;
+        // Load transfers
+        try {
+            const transfers = await api("/api/transfers");
+            if (transfers.length) {
+                document.getElementById("transfers-card").style.display = "block";
+                document.getElementById("transfers-list").innerHTML = transfers.slice(0, 10).map(t => {
+                    const d = new Date(t.created_at).toLocaleDateString("ru-RU", {day:"numeric",month:"short"});
+                    return `<div class="transfer-card">${escHtml(t.from_name||"?")} → ${escHtml(t.to_name||"?")} · <b>${fmt(t.amount)} руб.</b> · ${d}</div>`;
+                }).join("");
+            }
+        } catch(e) {}
+    } catch (e) { console.error("Wallets error:", e); }
+}
+
+async function addWallet() {
+    const name = document.getElementById("wal-name").value.trim();
+    const wtype = document.getElementById("wal-type").value;
+    const balance = parseFloat(document.getElementById("wal-balance").value) || 0;
+    const msg = document.getElementById("wal-msg");
+    if (!name) { msg.innerHTML = '<div class="form-msg err">Введите название</div>'; return; }
+    try {
+        await fetch("/api/wallets", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ name, wallet_type: wtype, balance }) });
+        msg.innerHTML = '<div class="form-msg ok">Кошелёк добавлен</div>';
+        document.getElementById("wal-name").value = ""; document.getElementById("wal-balance").value = "";
+        loaded.wallets = false; loadWallets();
+        setTimeout(() => msg.innerHTML = "", 2000);
+    } catch(e) { msg.innerHTML = '<div class="form-msg err">Ошибка</div>'; }
+}
+
+async function deleteWal(id) {
+    const ok = await showConfirm("Удалить кошелёк?");
+    if (!ok) return;
+    try {
+        await fetch("/api/wallets/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+        loaded.wallets = false; loadWallets();
+    } catch(e) { alert("Ошибка"); }
+}
+
+async function doTransfer() {
+    const from = document.getElementById("tf-from").value;
+    const to = document.getElementById("tf-to").value;
+    const amount = parseFloat(document.getElementById("tf-amount").value);
+    const msg = document.getElementById("tf-msg");
+    if (from === to) { msg.innerHTML = '<div class="form-msg err">Выберите разные кошельки</div>'; return; }
+    if (!amount || amount <= 0) { msg.innerHTML = '<div class="form-msg err">Введите сумму</div>'; return; }
+    try {
+        await fetch("/api/transfers", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ from_wallet_id: parseInt(from), to_wallet_id: parseInt(to), amount }) });
+        msg.innerHTML = '<div class="form-msg ok">Переведено!</div>';
+        document.getElementById("tf-amount").value = "";
+        loaded.wallets = false; loadWallets();
+        setTimeout(() => msg.innerHTML = "", 2000);
+    } catch(e) { msg.innerHTML = '<div class="form-msg err">Ошибка</div>'; }
+}
+
+// ─── Challenges ──────────────────────────────────────────
+let chType = "no_spend";
+function selectChType(btn) {
+    document.querySelectorAll(".ch-type-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    chType = btn.dataset.type;
+    document.getElementById("ch-cat-row").style.display = chType === "no_category" ? "flex" : "none";
+    document.getElementById("ch-target").placeholder = chType === "no_spend" ? "Кол-во дней" : "Сумма (руб.)";
+}
+
+async function loadChallenges() {
+    showSkeleton("ch-loading", 2);
+    try {
+        const d = await api("/api/challenges");
+        loaded.challenges = true;
+        document.getElementById("ch-loading").style.display = "none";
+        const all = [...(d.active || []), ...(d.completed || [])];
+        if (!all.length) { document.getElementById("ch-list").innerHTML = '<div class="empty">Нет челленджей</div>'; return; }
+        const typeNames = { no_spend: "Без трат", save_amount: "Накопить", no_category: "Без категории" };
+        document.getElementById("ch-list").innerHTML = all.map(c => {
+            const done = c.status === "completed";
+            const pct = Math.min(100, Math.round((c.current_value / c.target_value) * 100));
+            return `<div class="ch-card${done ? ' done' : ''}"><div style="display:flex;justify-content:space-between"><b>${typeNames[c.type] || c.type}</b><span>${done ? 'Выполнен' : pct + '%'}</span></div><div style="font-size:13px;margin-top:4px">${fmt(c.current_value)} / ${fmt(c.target_value)} ${c.type === 'no_spend' ? 'дней' : 'руб.'}</div><div class="ch-progress"><div class="ch-progress-fill" style="width:${pct}%"></div></div></div>`;
+        }).join("");
+    } catch(e) { document.getElementById("ch-loading").innerHTML = '<div class="empty">Ошибка загрузки</div>'; }
+}
+
+async function addChallenge() {
+    const target = parseFloat(document.getElementById("ch-target").value);
+    const days = parseInt(document.getElementById("ch-days").value) || 30;
+    const msg = document.getElementById("ch-msg");
+    if (!target) { msg.innerHTML = '<div class="form-msg err">Укажите цель</div>'; return; }
+    const body = { type: chType, target_value: target, duration_days: days };
+    if (chType === "no_category") {
+        const catSel = document.getElementById("ch-cat");
+        if (catSel && catSel.value) body.category = catSel.value;
+    }
+    try {
+        await fetch("/api/challenges", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        msg.innerHTML = '<div class="form-msg ok">Челлендж создан!</div>';
+        document.getElementById("ch-target").value = "";
+        loaded.challenges = false; loadChallenges();
+        setTimeout(() => msg.innerHTML = "", 2000);
+    } catch(e) { msg.innerHTML = '<div class="form-msg err">Ошибка</div>'; }
+}
+
+// ─── Templates (quick-apply in transactions) ─────────────
+async function loadTemplates() {
+    try {
+        const tpls = await api("/api/templates");
+        const wrap = document.getElementById("tpl-list");
+        if (!wrap) return;
+        if (!tpls.length) { wrap.innerHTML = '<div style="font-size:13px;color:var(--tg-theme-hint-color,#999);padding:8px">Нет шаблонов. Добавьте ниже.</div>'; return; }
+        wrap.innerHTML = tpls.map(t =>
+            `<div class="tpl-item"><div><b>${escHtml(t.description)}</b><div style="font-size:12px;color:var(--tg-theme-hint-color,#999)">${escHtml(t.category)} · ${fmt(t.amount)} руб.</div></div><div style="display:flex;gap:4px"><button class="tpl-apply" onclick="applyTpl(${t.id})">Записать</button><button class="act-btn act-btn-del" onclick="deleteTpl(${t.id})">✕</button></div></div>`
+        ).join("");
+    } catch(e) { console.error("Templates error:", e); }
+}
+
+async function applyTpl(id) {
+    try {
+        await fetch("/api/templates/apply", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+        loaded.tx = false; loadTransactions();
+    } catch(e) { alert("Ошибка"); }
+}
+
+async function addTpl() {
+    const desc = document.getElementById("tpl-desc").value.trim();
+    const amount = parseFloat(document.getElementById("tpl-amount").value);
+    const category = document.getElementById("exp-cat").value;
+    if (!desc || !amount) { alert("Заполните описание и сумму"); return; }
+    try {
+        await fetch("/api/templates", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category }) });
+        document.getElementById("tpl-desc").value = ""; document.getElementById("tpl-amount").value = "";
+        loadTemplates();
+    } catch(e) { alert("Ошибка"); }
+}
+
+async function deleteTpl(id) {
+    try {
+        await fetch("/api/templates/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+        loadTemplates();
+    } catch(e) {}
+}
+
+// ─── Onboarding ──────────────────────────────────────────
+const onbSlides = [
+    { icon: "📊", title: "Аналитика расходов", text: "Отслеживайте куда уходят деньги. Графики по категориям, тренды и прогнозы." },
+    { icon: "🎙", title: "Голосовой ввод", text: "Просто скажите или напишите боту что купили — AI автоматически распознает сумму и категорию." },
+    { icon: "🎯", title: "Бюджеты и цели", text: "Устанавливайте лимиты на категории, копите на цели и получайте умные рекомендации." },
+];
+let onbIdx = 0;
+
+function showOnboarding() {
+    if (localStorage.getItem("onb_done")) return;
+    document.getElementById("onboarding").style.display = "flex";
+    renderOnbSlide();
+}
+
+function renderOnbSlide() {
+    const s = onbSlides[onbIdx];
+    document.getElementById("onb-icon").textContent = s.icon;
+    document.getElementById("onb-title").textContent = s.title;
+    document.getElementById("onb-text").textContent = s.text;
+    document.getElementById("onb-dots").innerHTML = onbSlides.map((_, i) =>
+        `<div class="onboarding-dot ${i === onbIdx ? "active" : ""}"></div>`
+    ).join("");
+    document.getElementById("onb-btn").textContent = onbIdx === onbSlides.length - 1 ? "Начать" : "Далее";
+}
+
+function nextOnboarding() {
+    onbIdx++;
+    if (onbIdx >= onbSlides.length) { closeOnboarding(); return; }
+    renderOnbSlide();
+}
+
+function closeOnboarding() {
+    localStorage.setItem("onb_done", "1");
+    document.getElementById("onboarding").style.display = "none";
+}
+
+// ─── PIN ─────────────────────────────────────────────────
+let pinValue = "";
+let pinMode = "verify"; // "verify" | "set" | "confirm"
+let pinSetValue = "";
+
+function buildPinKeypad() {
+    const kp = document.getElementById("pin-keypad");
+    let h = "";
+    for (let i = 1; i <= 9; i++) h += `<button class="pin-key" onclick="pinPress('${i}')">${i}</button>`;
+    h += `<button class="pin-key empty"></button>`;
+    h += `<button class="pin-key" onclick="pinPress('0')">0</button>`;
+    h += `<button class="pin-key" onclick="pinPress('del')">⌫</button>`;
+    kp.innerHTML = h;
+}
+
+function pinPress(key) {
+    const dots = document.querySelectorAll("#pin-dots .pin-dot");
+    if (key === "del") { pinValue = pinValue.slice(0, -1); } else if (pinValue.length < 4) { pinValue += key; }
+    dots.forEach((d, i) => d.classList.toggle("filled", i < pinValue.length));
+    document.getElementById("pin-error").textContent = "";
+    if (pinValue.length === 4) setTimeout(() => checkPin(), 200);
+}
+
+async function checkPin() {
+    if (pinMode === "verify") {
+        const hash = await hashPin(pinValue);
+        try {
+            const d = await api("/api/pin");
+            if (d.pin_hash === hash) {
+                document.getElementById("pinOverlay").style.display = "none";
+                sessionStorage.setItem("pin_ok", "1");
+            } else {
+                document.getElementById("pin-error").textContent = "Неверный PIN";
+                pinValue = "";
+                document.querySelectorAll("#pin-dots .pin-dot").forEach(d => d.classList.remove("filled"));
+            }
+        } catch(e) { document.getElementById("pinOverlay").style.display = "none"; }
+    } else if (pinMode === "set") {
+        pinSetValue = pinValue; pinValue = ""; pinMode = "confirm";
+        document.getElementById("pin-title").textContent = "Повторите PIN";
+        document.querySelectorAll("#pin-dots .pin-dot").forEach(d => d.classList.remove("filled"));
+    } else if (pinMode === "confirm") {
+        if (pinValue === pinSetValue) {
+            const hash = await hashPin(pinValue);
+            await fetch("/api/pin", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ pin_hash: hash }) });
+            document.getElementById("pinOverlay").style.display = "none";
+            alert("PIN установлен!");
+        } else {
+            document.getElementById("pin-error").textContent = "PIN не совпадает";
+            pinValue = ""; pinMode = "set";
+            document.getElementById("pin-title").textContent = "Придумайте PIN";
+            document.querySelectorAll("#pin-dots .pin-dot").forEach(d => d.classList.remove("filled"));
+        }
+    }
+}
+
+async function hashPin(pin) {
+    const enc = new TextEncoder().encode(pin + "_finance_tracker_salt");
+    const buf = await crypto.subtle.digest("SHA-256", enc);
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function initPin() {
+    try {
+        const d = await api("/api/pin");
+        if (d.has_pin && !sessionStorage.getItem("pin_ok")) {
+            pinMode = "verify";
+            document.getElementById("pin-title").textContent = "Введите PIN";
+            document.getElementById("pinOverlay").style.display = "flex";
+            buildPinKeypad();
+        }
+    } catch(e) {}
+}
+
+// ─── Pull to Refresh ─────────────────────────────────────
+let ptrStartY = 0, ptrActive = false;
+document.addEventListener("touchstart", e => {
+    if (window.scrollY === 0) { ptrStartY = e.touches[0].clientY; ptrActive = true; }
+}, { passive: true });
+document.addEventListener("touchmove", e => {
+    if (!ptrActive) return;
+    const dy = e.touches[0].clientY - ptrStartY;
+    if (dy > 80) {
+        ptrActive = false;
+        refreshCurrentSection();
+    }
+}, { passive: true });
+document.addEventListener("touchend", () => { ptrActive = false; });
+
+function refreshCurrentSection() {
+    const active = document.querySelector(".section.active");
+    if (!active) return;
+    const id = active.id;
+    // Reset loaded flag and reload
+    if (id === "sec-analytics") { loadAnalytics(currentPeriod); loadDailyLimit(); }
+    else if (id === "sec-transactions") { loaded.tx = false; loadTransactions(); }
+    else if (id === "sec-budgets") { loaded.budgets = false; loadBudgets(); }
+    else if (id === "sec-goals") { loaded.goals = false; loadGoals(); }
+    else if (id === "sec-subscriptions") { loaded.subs = false; loadSubscriptions(); }
+    else if (id === "sec-wallets") { loaded.wallets = false; loadWallets(); }
+    else if (id === "sec-deposits") { loaded.deps = false; loadDeposits(); }
+    else if (id === "sec-alerts") { loaded.alerts = false; loadAlerts(); }
+    else if (id === "sec-challenges") { loaded.challenges = false; loadChallenges(); }
+}
+
+// ─── Swipe between analytics tabs ────────────────────────
+let swipeStartX = 0;
+const anContent = document.getElementById("an-content");
+if (anContent) {
+    anContent.addEventListener("touchstart", e => { swipeStartX = e.touches[0].clientX; }, { passive: true });
+    anContent.addEventListener("touchend", e => {
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        if (Math.abs(dx) < 60) return;
+        const tabs = document.querySelectorAll(".an-tab");
+        const activeIdx = [...tabs].findIndex(t => t.classList.contains("active"));
+        if (dx < 0 && activeIdx < tabs.length - 1) switchAnTab(tabs[activeIdx + 1]);
+        else if (dx > 0 && activeIdx > 0) switchAnTab(tabs[activeIdx - 1]);
+    }, { passive: true });
+}
+
+// ─── Pretty category cards for yearly report ─────────────
+const CAT_COLORS_BG = [
+    "linear-gradient(135deg,#FF6384,#FF4567)","linear-gradient(135deg,#36A2EB,#2196F3)",
+    "linear-gradient(135deg,#FFCE56,#FFA726)","linear-gradient(135deg,#4BC0C0,#26A69A)",
+    "linear-gradient(135deg,#9966FF,#7C4DFF)","linear-gradient(135deg,#FF9F40,#FB8C00)",
+    "linear-gradient(135deg,#7BC67E,#4CAF50)","linear-gradient(135deg,#E77C8E,#E91E63)",
+    "linear-gradient(135deg,#A78BFA,#9C27B0)","linear-gradient(135deg,#F59E0B,#FF9800)",
+];
+
+// Update lazyLoad for wallets
+const origLazyLoad = lazyLoad;
+lazyLoad = function(secId) {
+    origLazyLoad(secId);
+    if (secId === "sec-wallets" && !loaded.wallets) loadWallets();
+};
+
+// Start — load categories + analytics + features
+showOnboarding();
 loadCategories();
 loadAnalytics("month");
+loadDailyLimit();
+initPin();
 </script>
 </body>
 </html>
