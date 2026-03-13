@@ -392,13 +392,6 @@
         }
 
         /* Heatmap calendar */
-        .heatmap-grid { display: flex; gap: 2px; overflow-x: auto; padding: 8px 0; }
-        .heatmap-col { display: flex; flex-direction: column; gap: 2px; }
-        .heatmap-cell { width: 12px; height: 12px; border-radius: 2px; background: var(--tg-theme-secondary-bg-color, #eee); }
-        .heatmap-cell.level-1 { background: #c6e48b; }
-        .heatmap-cell.level-2 { background: #7bc96f; }
-        .heatmap-cell.level-3 { background: #239a3b; }
-        .heatmap-cell.level-4 { background: #196127; }
 
         /* Compare side-by-side */
         .compare-cat-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
@@ -527,7 +520,6 @@
             <div class="an-tab active" data-antab="tab-categories" onclick="switchAnTab(this)">Категории</div>
             <div class="an-tab" data-antab="tab-top" onclick="switchAnTab(this)">Топ и советы</div>
             <div class="an-tab" data-antab="tab-forecast" onclick="switchAnTab(this)">Прогноз</div>
-            <div class="an-tab" data-antab="tab-calendar" onclick="switchAnTab(this)">Календарь</div>
             <div class="an-tab" data-antab="tab-year" onclick="switchAnTab(this)">Год</div>
         </div>
 
@@ -580,23 +572,6 @@
             </div>
         </div>
 
-        <!-- Tab: Calendar Heatmap -->
-        <div class="an-tab-content" id="tab-calendar">
-            <div class="card">
-                <div class="card-title">Карта расходов</div>
-                <div class="heatmap-legend" style="display:flex;gap:4px;align-items:center;font-size:11px;color:var(--tg-theme-hint-color,#999);margin-bottom:8px">
-                    <span>Меньше</span>
-                    <div class="heatmap-cell level-0" style="display:inline-block"></div>
-                    <div class="heatmap-cell level-1" style="display:inline-block"></div>
-                    <div class="heatmap-cell level-2" style="display:inline-block"></div>
-                    <div class="heatmap-cell level-3" style="display:inline-block"></div>
-                    <div class="heatmap-cell level-4" style="display:inline-block"></div>
-                    <span>Больше</span>
-                </div>
-                <div id="heatmap-wrap"></div>
-                <div id="heatmap-info" style="font-size:13px;margin-top:8px;color:var(--tg-theme-hint-color,#999)"></div>
-            </div>
-        </div>
 
         <!-- Tab: Yearly Report -->
         <div class="an-tab-content" id="tab-year">
@@ -656,15 +631,6 @@
         </div>
         <button class="form-btn" id="inc-btn" onclick="addIncome()" style="background:#34c759">Записать доход</button>
         <div id="inc-msg"></div>
-    </div>
-    <div class="card add-form" style="border-left:3px solid #9966FF">
-        <div class="card-title">Шаблоны</div>
-        <div id="tpl-list" style="margin-bottom:8px"></div>
-        <div class="form-row">
-            <input type="text" class="form-input" id="tpl-desc" placeholder="Описание шаблона">
-            <input type="number" class="form-input" id="tpl-amount" placeholder="Сумма" min="1" step="1" style="max-width:100px">
-        </div>
-        <button class="form-btn" onclick="addTpl()" style="background:#9966FF">Добавить шаблон</button>
     </div>
     <div class="search-bar">
         <div class="form-row" style="gap:6px;margin-bottom:6px">
@@ -879,6 +845,12 @@
 <!-- ═══ Shopping List ═══ -->
 <div id="sec-shopping" class="section">
     <div class="section-header"><span class="section-header-title">Список покупок</span></div>
+    <div class="card" style="border-left:3px solid #10B981;margin-bottom:12px">
+        <div style="font-size:13px;color:var(--tg-theme-hint-color,#999);line-height:1.5">
+            🛒 <b style="color:var(--tg-theme-text-color,#000)">Планируйте покупки заранее</b><br>
+            Добавляйте товары в список, указывайте примерную цену — приложение автоматически посчитает общую сумму. Отмечайте купленное галочкой, чтобы видеть сколько осталось потратить. Удобно для похода в магазин!
+        </div>
+    </div>
     <div class="card add-form">
         <div class="form-row">
             <input type="text" class="form-input" id="shop-name" placeholder="Название" style="flex:1">
@@ -1022,7 +994,7 @@ function goTo(el) {
 // ─── Lazy loading on demand ──────────────────────────────
 const loaded = {};
 function lazyLoad(secId) {
-    if (secId === "sec-transactions" && !loaded.tx) { loadTransactions(); loadTemplates(); }
+    if (secId === "sec-transactions" && !loaded.tx) { loadTransactions(); }
     if (secId === "sec-budgets" && !loaded.budgets) loadBudgets();
     if (secId === "sec-goals" && !loaded.goals) loadGoals();
     if (secId === "sec-subscriptions" && !loaded.subs) loadSubscriptions();
@@ -1866,8 +1838,12 @@ async function loadChallenges() {
         const typeNames = { no_spend: "Без трат", save_amount: "Накопить", no_category: "Без категории" };
         document.getElementById("ch-list").innerHTML = all.map(c => {
             const done = c.status === "completed";
-            const pct = Math.min(100, Math.round((c.current_value / c.target_value) * 100));
-            return `<div class="ch-card${done ? ' done' : ''}"><div style="display:flex;justify-content:space-between"><b>${typeNames[c.type] || c.type}</b><span>${done ? 'Выполнен' : pct + '%'}</span></div><div style="font-size:13px;margin-top:4px">${fmt(c.current_value)} / ${fmt(c.target_value)} ${c.type === 'no_spend' ? 'дней' : 'руб.'}</div><div class="ch-progress"><div class="ch-progress-fill" style="width:${pct}%"></div></div></div>`;
+            const tv = parseFloat(c.target_value) || 1;
+            const cv = parseFloat(c.current_value) || 0;
+            const pct = Math.min(100, Math.round((cv / tv) * 100));
+            const unit = c.type === "no_spend" ? "дней" : c.type === "no_category" ? "дней" : "руб.";
+            const label = c.type === "no_category" && c.category ? `Без: ${c.category}` : (typeNames[c.type] || c.type);
+            return `<div class="ch-card${done ? ' done' : ''}"><div style="display:flex;justify-content:space-between"><b>${label}</b><span>${done ? 'Выполнен' : pct + '%'}</span></div><div style="font-size:13px;margin-top:4px">${fmt(cv)} / ${fmt(tv)} ${unit}</div><div class="ch-progress"><div class="ch-progress-fill" style="width:${pct}%"></div></div></div>`;
         }).join("");
     } catch(e) { document.getElementById("ch-loading").innerHTML = '<div class="empty">Ошибка загрузки</div>'; }
 }
@@ -1891,44 +1867,6 @@ async function addChallenge() {
     } catch(e) { msg.innerHTML = '<div class="form-msg err">Ошибка</div>'; }
 }
 
-// ─── Templates (quick-apply in transactions) ─────────────
-async function loadTemplates() {
-    try {
-        const tpls = await api("/api/templates");
-        const wrap = document.getElementById("tpl-list");
-        if (!wrap) return;
-        if (!tpls.length) { wrap.innerHTML = '<div style="font-size:13px;color:var(--tg-theme-hint-color,#999);padding:8px">Нет шаблонов. Добавьте ниже.</div>'; return; }
-        wrap.innerHTML = tpls.map(t =>
-            `<div class="tpl-item"><div><b>${escHtml(t.description)}</b><div style="font-size:12px;color:var(--tg-theme-hint-color,#999)">${escHtml(t.category)} · ${fmt(t.amount)} руб.</div></div><div style="display:flex;gap:4px"><button class="tpl-apply" onclick="applyTpl(${t.id})">Записать</button><button class="act-btn act-btn-del" onclick="deleteTpl(${t.id})">✕</button></div></div>`
-        ).join("");
-    } catch(e) { console.error("Templates error:", e); }
-}
-
-async function applyTpl(id) {
-    try {
-        await fetch("/api/templates/apply", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
-        loaded.tx = false; loadTransactions();
-    } catch(e) { alert("Ошибка"); }
-}
-
-async function addTpl() {
-    const desc = document.getElementById("tpl-desc").value.trim();
-    const amount = parseFloat(document.getElementById("tpl-amount").value);
-    const category = document.getElementById("exp-cat").value;
-    if (!desc || !amount) { alert("Заполните описание и сумму"); return; }
-    try {
-        await fetch("/api/templates", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category }) });
-        document.getElementById("tpl-desc").value = ""; document.getElementById("tpl-amount").value = "";
-        loadTemplates();
-    } catch(e) { alert("Ошибка"); }
-}
-
-async function deleteTpl(id) {
-    try {
-        await fetch("/api/templates/delete", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
-        loadTemplates();
-    } catch(e) {}
-}
 
 // ─── Onboarding ──────────────────────────────────────────
 const onbSlides = [
@@ -2161,42 +2099,6 @@ const chartClickHandler = (event, elements) => {
     showToast(`${label}: ${fmt(value)} руб. (${pct}%)`);
 };
 
-// ─── Heatmap calendar ────────────────────────────────────
-async function loadHeatmap() {
-    const wrap = document.getElementById("heatmap-wrap");
-    if (!wrap) return;
-    try {
-        const d = await api("/api/calendar");
-        const dailyMap = {};
-        const days = d.days || d || [];
-        days.forEach(day => { dailyMap[day.date] = day.total || 0; });
-        const vals = Object.values(dailyMap);
-        const maxVal = Math.max(...vals, 1);
-        const today = new Date();
-        const start = new Date(today);
-        start.setDate(today.getDate() - 364);
-        while (start.getDay() !== 1) start.setDate(start.getDate() - 1);
-        let html = '<div class="heatmap-grid">';
-        const d2 = new Date(start);
-        while (d2 <= today) {
-            html += '<div class="heatmap-col">';
-            for (let row = 0; row < 7; row++) {
-                if (d2 > today) { html += '<div class="heatmap-cell"></div>'; d2.setDate(d2.getDate()+1); continue; }
-                const key = d2.toISOString().slice(0,10);
-                const val = dailyMap[key] || 0;
-                const intensity = val > 0 ? Math.min(4, Math.ceil(val/maxVal*4)) : 0;
-                html += `<div class="heatmap-cell level-${intensity}" title="${key}: ${fmt(val)} руб."></div>`;
-                d2.setDate(d2.getDate()+1);
-            }
-            html += '</div>';
-        }
-        html += '</div>';
-        wrap.innerHTML = html;
-        const totalDays = vals.filter(v=>v>0).length;
-        const totalSpent = vals.reduce((s,v)=>s+v,0);
-        document.getElementById("heatmap-info").textContent = `Дней с тратами: ${totalDays} · Всего: ${fmt(totalSpent)} руб.`;
-    } catch(e) { wrap.innerHTML = '<div class="empty">Ошибка загрузки</div>'; }
-}
 
 // ─── Salary forecast ─────────────────────────────────────
 async function loadSalaryForecast() {
@@ -2412,12 +2314,11 @@ function saveNavOrder(){const o=[...document.querySelectorAll(".nav-menu-item[da
 function restoreNavOrder(){const o=JSON.parse(localStorage.getItem("navOrder")||"[]");if(!o.length)return;const m=document.getElementById("navMenu");o.forEach(s=>{const i=m.querySelector(`[data-section="${s}"]`);if(i)m.appendChild(i);});}
 restoreNavOrder();
 
-// ─── Update switchAnTab for heatmap ──────────────────────
+// ─── Update switchAnTab for salary forecast ──────────────
 const _origSwitchAnTab = switchAnTab;
 switchAnTab = function(el) {
     _origSwitchAnTab(el);
     const tabId = el.dataset.antab;
-    if (tabId === "tab-calendar" && !loaded.heatmap) { loadHeatmap(); loaded.heatmap = true; }
     if (tabId === "tab-forecast" && !loaded.salary) { loadSalaryForecast(); loaded.salary = true; }
 };
 

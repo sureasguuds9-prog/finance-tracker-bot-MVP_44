@@ -113,26 +113,28 @@ async def cmd_start(message: Message):
 @router.message(Command("help"))
 async def cmd_help(message: Message):
     await message.answer(
-        "<b>Основные команды:</b>\n"
+        "<b>📱 Основные команды:</b>\n"
         "/analytics — открыть Mini App\n"
         "/income 50000 Зарплата — записать доход\n"
-        "/balance — баланс (доходы - расходы)\n"
+        "/balance — баланс и дневные траты\n"
         "/budget Продукты 15000 — лимит на месяц\n"
         "/budget — показать все бюджеты\n\n"
-        "<b>Управление записями:</b>\n"
+        "<b>✏️ Управление записями:</b>\n"
         "/edit &lt;ID&gt; сумма 500 — изменить сумму\n"
         "/edit &lt;ID&gt; категория Еда — изменить категорию\n"
         "/delete &lt;ID&gt; — удалить запись\n\n"
-        "<b>Дополнительно:</b>\n"
+        "<b>🛠 Дополнительно:</b>\n"
         "/goal Отпуск 100000 — создать цель\n"
         "/sub Netflix 490 — добавить подписку\n"
-        "/calendar — календарь расходов\n"
         "/convert 100 USD — конвертер валют\n"
         "/export — скачать CSV\n"
         "/split 3000 3 — разделить счёт\n"
         "/news — что нового\n\n"
-        "💡 <i>Подписки, цели, челленджи, конвертер, "
-        "кошельки — также в Mini App (/analytics)</i>",
+        "<b>📊 В Mini App:</b>\n"
+        "Аналитика · Бюджеты · Цели · Подписки · "
+        "Кошельки · Вклады · Челленджи · Покупки · "
+        "Долги · Конвертер · Калькулятор чаевых · "
+        "Тёмная тема · PIN-защита",
         parse_mode="HTML",
     )
 
@@ -1638,10 +1640,14 @@ async def main():
         BotCommand(command="start", description="Начать работу"),
         BotCommand(command="help", description="Помощь и команды"),
         BotCommand(command="budget", description="Бюджеты"),
-        BotCommand(command="balance", description="Баланс"),
+        BotCommand(command="balance", description="Баланс и дневные траты"),
         BotCommand(command="income", description="Записать доход"),
         BotCommand(command="edit", description="Редактировать запись"),
         BotCommand(command="delete", description="Удалить запись"),
+        BotCommand(command="goal", description="Цели накоплений"),
+        BotCommand(command="sub", description="Подписки"),
+        BotCommand(command="convert", description="Конвертер валют"),
+        BotCommand(command="export", description="Экспорт CSV"),
     ]
     if WEBAPP_URL:
         commands.insert(2, BotCommand(command="analytics", description="Открыть Mini App"))
