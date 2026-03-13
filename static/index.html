@@ -116,7 +116,6 @@
         .tx-left { flex: 1; }
         .tx-desc { font-size: 14px; font-weight: 500; }
         .tx-meta { font-size: 12px; color: var(--tg-theme-hint-color, #999); margin-top: 2px; }
-        .tx-tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--tg-theme-link-color, #2481cc); color: #fff; opacity: 0.85; }
         .tx-amount { font-weight: 600; font-size: 15px; white-space: nowrap; margin-left: 12px; }
         .tx-amount.income { color: #34c759; }
 
@@ -222,9 +221,6 @@
         .inline-input { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 13px; width: 90px; }
         .topup-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
         /* Filter bar */
-        .filter-bar { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-        .filter-chip { padding: 6px 12px; border-radius: 16px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; cursor: pointer; transition: all 0.2s; }
-        .filter-chip.active { background: var(--tg-theme-button-color, #2481cc); color: #fff; border-color: transparent; }
         /* Tips */
         .tip-item { padding: 10px 14px; margin-bottom: 8px; border-radius: 10px; background: var(--tg-theme-secondary-bg-color, #f7f7f7); font-size: 14px; line-height: 1.4; }
 
@@ -350,8 +346,6 @@
         /* Search bar */
         .search-bar { margin-bottom: 10px; position: relative; }
         .search-bar .form-input { width: 100%; padding-left: 14px; }
-        .cat-chip { padding: 6px 12px; border-radius: 16px; border: 1px solid var(--tg-theme-hint-color, #ccc); background: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
-        .cat-chip.active { background: var(--tg-theme-button-color, #2481cc); color: var(--tg-theme-button-text-color, #fff); border-color: transparent; }
         #tx-search-results { max-height: 300px; overflow-y: auto; }
         #tx-search-results .tx-item { border-left: 3px solid var(--tg-theme-link-color, #2481cc); }
 
@@ -601,7 +595,6 @@
         </div>
         <div class="form-row">
             <input type="number" class="form-input" id="exp-amount" placeholder="Сумма" min="1" step="1">
-            <select class="form-select" id="exp-cat"></select>
         </div>
         <div class="form-row">
             <input type="text" class="form-input" id="exp-notes" placeholder="Заметка (необязательно)" style="font-size:13px">
@@ -616,27 +609,23 @@
         </div>
         <div class="form-row">
             <input type="number" class="form-input" id="inc-amount" placeholder="Сумма" min="1" step="1">
-            <select class="form-select" id="inc-cat"></select>
         </div>
         <button class="form-btn" id="inc-btn" onclick="addIncome()" style="background:#34c759">Записать доход</button>
         <div id="inc-msg"></div>
     </div>
     <div class="search-bar">
         <div class="form-row" style="gap:6px;margin-bottom:6px">
-            <input type="text" class="form-input" id="tx-search" placeholder="🔍 Поиск по операциям..." oninput="debounceSearch()" style="flex:1">
-        </div>
-        <div id="tx-cat-chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-            <button class="cat-chip active" data-cat="" onclick="selectSearchCat(this)">Все</button>
+            <input type="text" class="form-input" id="tx-search" placeholder="🔍 Поиск по названию..." oninput="debounceSearch()" style="flex:1">
         </div>
         <div id="tx-search-results" style="display:none"></div>
     </div>
+    <div style="font-size:12px;color:var(--tg-theme-hint-color,#999);margin-bottom:6px">📅 Фильтр по дате</div>
     <div class="date-filter">
         <input type="date" id="tx-date-from" title="С даты">
         <input type="date" id="tx-date-to" title="По дату">
         <button onclick="applyDateFilter()">OK</button>
         <button class="reset-btn" onclick="resetDateFilter()">Сброс</button>
     </div>
-    <div class="filter-bar" id="tx-filters"></div>
     <div class="loading" id="tx-loading"><div class="spinner"></div>Загрузка...</div>
     <div id="tx-list"></div>
     <div id="tx-pagination"></div>
@@ -812,7 +801,6 @@
         <div class="form-row"><input type="text" class="form-input" id="edit-desc" placeholder="Описание"></div>
         <div class="form-row">
             <input type="number" class="form-input" id="edit-amount" placeholder="Сумма" min="1">
-            <select class="form-select" id="edit-cat"></select>
         </div>
         <div class="modal-actions">
             <button class="form-btn modal-cancel" onclick="closeEditModal()">Отмена</button>
@@ -863,17 +851,7 @@ async function loadCategories() {
         const d = await api("/api/categories");
         expenseCategories = d.expense || [];
         incomeCategories = d.income || [];
-        fillCatSelect("exp-cat", expenseCategories);
         fillCatSelect("bgt-cat", expenseCategories);
-        fillCatSelect("edit-cat", expenseCategories);
-        fillCatSelect("inc-cat", incomeCategories);
-        // Search category filter — chip buttons
-        const chipsWrap = document.getElementById("tx-cat-chips");
-        if (chipsWrap) {
-            const allCats = [...expenseCategories, ...incomeCategories.filter(c => !expenseCategories.includes(c))];
-            chipsWrap.innerHTML = '<button class="cat-chip active" data-cat="" onclick="selectSearchCat(this)">Все</button>' +
-                allCats.map(c => `<button class="cat-chip" data-cat="${escHtml(c)}" onclick="selectSearchCat(this)">${escHtml(c)}</button>`).join("");
-        }
     } catch (e) { console.error("Categories error:", e); }
 }
 
@@ -1039,7 +1017,6 @@ async function loadAnalytics(period) {
 
 // ─── Transactions ────────────────────────────────────────
 let allTxns = [];
-let txFilter = "all";
 let txPage = 1;
 let txDateFrom = "";
 let txDateTo = "";
@@ -1059,25 +1036,11 @@ function resetDateFilter() {
     renderTxList();
 }
 
-function renderTxFilters() {
-    const cats = new Set(allTxns.map(t => t.category));
-    let h = '<button class="filter-chip active" onclick="filterTx(\'all\', this)">Все</button>';
-    cats.forEach(c => { h += `<button class="filter-chip" onclick="filterTx('${escHtml(c)}', this)">${escHtml(c)}</button>`; });
-    document.getElementById("tx-filters").innerHTML = h;
-}
-
-function filterTx(cat, el) {
-    txFilter = cat;
-    txPage = 1;
-    document.querySelectorAll("#tx-filters .filter-chip").forEach(b => b.classList.remove("active"));
-    if (el) el.classList.add("active");
-    renderTxList();
-}
 
 function goTxPage(p) { txPage = p; renderTxList(); window.scrollTo(0, 0); }
 
 function renderTxList() {
-    let filtered = txFilter === "all" ? [...allTxns] : allTxns.filter(t => t.category === txFilter);
+    let filtered = [...allTxns];
     // Date range filter
     if (txDateFrom) filtered = filtered.filter(t => t.created_at.slice(0, 10) >= txDateFrom);
     if (txDateTo) filtered = filtered.filter(t => t.created_at.slice(0, 10) <= txDateTo);
@@ -1094,9 +1057,8 @@ function renderTxList() {
         const isIncome = t.amount < 0;
         const amt = isIncome ? ("+" + fmt(Math.abs(t.amount))) : fmt(t.amount);
         const desc = escHtml(t.raw_description.substring(0, 50));
-        const cat = escHtml(t.category);
         const notes = t.notes ? `<div class="tx-notes">${escHtml(t.notes)}</div>` : "";
-        return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta"><span class="tx-tag">${cat}</span> &nbsp; ${date} &nbsp; #${t.id}</div>${notes}</div><div style="display:flex;align-items:center;gap:4px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt}</div><div class="tx-actions"><button class="act-btn act-btn-blue" onclick="openEditModal(${t.id})" title="Редактировать">✎</button><button class="act-btn act-btn-del" onclick="deleteTx(${t.id})" title="Удалить">✕</button><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, '${cat.replace(/'/g,"\\'")}', ${isIncome})" title="Повторить">↻</button></div></div></div>`;
+        return `<div class="tx-item"><div class="tx-left"><div class="tx-desc">${desc}</div><div class="tx-meta">${date} &nbsp; #${t.id}</div>${notes}</div><div style="display:flex;align-items:center;gap:4px"><div class="tx-amount ${isIncome ? 'income' : ''}">${amt}</div><div class="tx-actions"><button class="act-btn act-btn-blue" onclick="openEditModal(${t.id})" title="Редактировать">✎</button><button class="act-btn act-btn-del" onclick="deleteTx(${t.id})" title="Удалить">✕</button><button class="act-btn act-btn-blue" onclick="repeatTx('${desc.replace(/'/g,"\\'")}', ${Math.abs(t.amount)}, ${isIncome})" title="Повторить">↻</button></div></div></div>`;
     }).join("");
 
     // Pagination
@@ -1130,15 +1092,14 @@ async function loadTransactions() {
     try {
         allTxns = await api("/api/transactions"); loaded.tx = true;
         document.getElementById("tx-loading").style.display = "none";
-        if (!allTxns.length) { document.getElementById("tx-filters").innerHTML = ""; document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; return; }
-        renderTxFilters();
+        if (!allTxns.length) { document.getElementById("tx-list").innerHTML = '<div class="empty">Нет операций</div>'; return; }
         renderTxList();
     } catch (e) { document.getElementById("tx-loading").innerHTML = '<div class="empty">Ошибка: ' + e.message + '</div>'; }
 }
 
-async function repeatTx(desc, amount, category, isIncome) {
+async function repeatTx(desc, amount, isIncome) {
     try {
-        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category, is_income: !!isIncome }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, is_income: !!isIncome }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         loaded.tx = false; loadTransactions();
     } catch (e) { alert("Ошибка повтора"); }
 }
@@ -1150,11 +1111,6 @@ function openEditModal(txId) {
     document.getElementById("edit-id").value = tx.id;
     document.getElementById("edit-desc").value = tx.raw_description;
     document.getElementById("edit-amount").value = Math.abs(tx.amount);
-    // Set category in select
-    const sel = document.getElementById("edit-cat");
-    const allCats = tx.amount < 0 ? incomeCategories : expenseCategories;
-    fillCatSelect("edit-cat", allCats);
-    sel.value = tx.category;
     document.getElementById("editModal").classList.remove("hidden");
 }
 function closeEditModal() { document.getElementById("editModal").classList.add("hidden"); }
@@ -1163,12 +1119,11 @@ async function saveEdit() {
     const id = parseInt(document.getElementById("edit-id").value);
     const desc = document.getElementById("edit-desc").value.trim();
     const amount = parseFloat(document.getElementById("edit-amount").value);
-    const category = document.getElementById("edit-cat").value;
     if (!desc || !amount || amount <= 0) { alert("Заполните все поля корректно"); return; }
     try {
         const tx = allTxns.find(t => t.id === id);
         const finalAmount = tx && tx.amount < 0 ? -amount : amount;
-        await fetch("/api/transactions/edit", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id, description: desc, amount: finalAmount, category }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/transactions/edit", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ id, description: desc, amount: finalAmount }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         closeEditModal();
         loaded.tx = false; loadTransactions();
     } catch (e) { alert("Ошибка сохранения"); }
@@ -1380,7 +1335,6 @@ async function loadRecommendations() {
 async function addExpense() {
     const desc = document.getElementById("exp-desc").value.trim();
     const amount = parseFloat(document.getElementById("exp-amount").value);
-    const category = document.getElementById("exp-cat").value;
     const notes = document.getElementById("exp-notes").value.trim();
     const msgEl = document.getElementById("exp-msg");
     const btn = document.getElementById("exp-btn");
@@ -1388,7 +1342,7 @@ async function addExpense() {
     if (!amount || amount <= 0) { msgEl.innerHTML = '<div class="form-msg err">Сумма должна быть больше 0</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
-        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category, notes }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, notes }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         msgEl.innerHTML = '<div class="form-msg ok">✓ ' + escHtml(desc) + ' — ' + fmt(amount) + ' руб.</div>';
         document.getElementById("exp-desc").value = "";
         document.getElementById("exp-amount").value = "";
@@ -1461,14 +1415,13 @@ async function addBudget() {
 async function addIncome() {
     const desc = document.getElementById("inc-desc").value.trim();
     const amount = parseFloat(document.getElementById("inc-amount").value);
-    const category = document.getElementById("inc-cat").value;
     const msgEl = document.getElementById("inc-msg");
     const btn = document.getElementById("inc-btn");
     if (!desc) { msgEl.innerHTML = '<div class="form-msg err">Заполните описание</div>'; return; }
     if (!amount || amount <= 0) { msgEl.innerHTML = '<div class="form-msg err">Сумма должна быть больше 0</div>'; return; }
     btn.disabled = true; btn.textContent = "Сохраняю...";
     try {
-        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, category, is_income: true }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        await fetch("/api/transactions", { method: "POST", headers: { ...API_HEADERS, "Content-Type": "application/json" }, body: JSON.stringify({ description: desc, amount, is_income: true }) }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
         msgEl.innerHTML = '<div class="form-msg ok">✓ +' + fmt(amount) + ' руб. — ' + escHtml(desc) + '</div>';
         document.getElementById("inc-desc").value = "";
         document.getElementById("inc-amount").value = "";
@@ -1537,28 +1490,18 @@ function downloadCSV() {
 
 // ─── Search transactions ─────────────────────────────────
 let searchTimer = null;
-let searchCatFilter = "";
-function selectSearchCat(btn) {
-    document.querySelectorAll(".cat-chip").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    searchCatFilter = btn.dataset.cat;
-    debounceSearch();
-}
 function debounceSearch() {
     clearTimeout(searchTimer);
     const q = document.getElementById("tx-search").value.trim();
-    const cat = searchCatFilter;
     const res = document.getElementById("tx-search-results");
-    if (q.length < 2 && !cat) { res.style.display = "none"; res.innerHTML = ""; return; }
-    searchTimer = setTimeout(() => searchTx(q || "", cat), 400);
+    if (q.length < 2) { res.style.display = "none"; res.innerHTML = ""; return; }
+    searchTimer = setTimeout(() => searchTx(q), 400);
 }
 
-async function searchTx(q, cat) {
+async function searchTx(q) {
     const res = document.getElementById("tx-search-results");
     try {
-        let url = "/api/transactions/search?q=" + encodeURIComponent(q);
-        if (cat) url += "&category=" + encodeURIComponent(cat);
-        const data = await api(url);
+        const data = await api("/api/transactions/search?q=" + encodeURIComponent(q));
         const items = data.results || [];
         if (!items.length) { res.innerHTML = '<div class="empty" style="padding:16px">Ничего не найдено</div>'; res.style.display = "block"; return; }
         res.innerHTML = items.slice(0, 20).map(t => {
@@ -1567,10 +1510,9 @@ async function searchTx(q, cat) {
             const date = new Date(t.created_at).toLocaleDateString("ru-RU", {day:"numeric",month:"short"});
             return `<div class="tx-item" style="padding:8px 10px;border-bottom:1px solid var(--tg-theme-secondary-bg-color,#eee)">
                 <div style="display:flex;justify-content:space-between;align-items:center">
-                    <div><strong>${escHtml(t.category||"")}</strong> <span style="font-size:12px;color:var(--tg-theme-hint-color,#999)">${date}</span></div>
+                    <div>${escHtml(t.raw_description||"")} <span style="font-size:12px;color:var(--tg-theme-hint-color,#999)">${date}</span></div>
                     <div style="font-weight:700;color:${color}">${sign}${fmt(Math.abs(t.amount))}</div>
                 </div>
-                <div style="font-size:13px;margin-top:2px">${escHtml(t.raw_description||"")}</div>
             </div>`;
         }).join("");
         res.style.display = "block";
