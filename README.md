@@ -224,6 +224,7 @@ finance-tracker-bot/
 ├── LICENSE             # MIT License
 ├── README.md           # Описание проекта (этот файл)
 ├── REFERENCES.md       # Обзор литературы и аналогов
+├── Smart_Finance_Tracker_анализ_Рынка.docx             # Анализ рынка
 ├── ANALYSIS.md         # Анализ целевой аудитории
 ├── TESTS.md            # Результаты тестирования
 └── IMPROVEMENTS.md     # Улучшения по обратной связи
