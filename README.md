@@ -1,6 +1,6 @@
-# Smart Finance Tracker
+# Умный помощник по личным финансам
 
-Интеллектуальный Telegram-бот для учёта личных финансов с AI-категоризацией расходов, голосовым вводом и интерактивным Web App-дашбордом.
+Telegram-бот для учёта личных финансов с ИИ-категоризацией расходов, голосовым вводом и интерактивным дашбордом Mini App.
 
 **Telegram:** [@calculator11111_bot](https://t.me/calculator11111_bot)
 **Деплой:** [Railway](https://railway.app)
@@ -137,7 +137,7 @@ Smart Finance Tracker — это полнофункциональный перс
 
 ---
 
-## Telegram Mini App
+## Мини-приложение Telegram
 
 Полноценное веб-приложение внутри Telegram с 10 разделами:
 
@@ -195,7 +195,7 @@ python bot.py
 | `DATABASE_URL` | URL подключения к PostgreSQL | Нет (SQLite) |
 | `WEBAPP_URL` | URL для Telegram Mini App | Нет |
 
-### Деплой на Railway
+### Развёртывание на Railway
 
 1. Форкните репозиторий
 2. Создайте проект на [Railway](https://railway.app)
